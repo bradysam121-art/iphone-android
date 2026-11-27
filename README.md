@@ -7,7 +7,7 @@ Real Android 17 on an iPhone 8. It runs on the phone itself. It is not an emulat
 > - iPhone 8 Plus support is new. It is not tested yet.
 > - **This erases iOS.** You can get iOS back later with a normal restore in Finder.
 > - The phone needs the Mac every time it turns on. You start Android from the Mac over the cable.
-> - You need a Mac with Apple Silicon and about 40 GB of free space.
+> - You need a Mac and about 40 GB of free space. Apple Silicon and Intel both work. Intel support is new and not fully tested.
 
 ## What works
 
@@ -42,7 +42,7 @@ Terminal is in Applications > Utilities > Terminal.
 
 About 30 minutes. You do this only once.
 
-**1.1** Install Homebrew. Open [brew.sh](https://brew.sh) and follow it.
+**1.1** Install Homebrew. Open [brew.sh](https://brew.sh) and follow it. At the end Homebrew shows **Next steps** with a few commands. Run them too. Without them the Mac does not find `brew`.
 
 **1.2** Download this project:
 
@@ -80,7 +80,7 @@ sh steps/get-apple-files.sh
 
 ## Step 3. Build Linux and m1n1
 
-About 20 to 60 minutes. It is faster if other apps are closed.
+About 20 to 60 minutes. On Intel Macs it can take longer. It is faster if other apps are closed.
 
 ```
 sh steps/build.sh
@@ -231,7 +231,7 @@ cd ~/ip8
 sh steps/install-touch.sh
 ```
 
-Then start Android again like in step 6. From now on touch works by itself.
+Then start Android again like in step 6. You do not need to turn the phone off first. The DFU buttons restart it. From now on touch works by itself.
 
 ---
 

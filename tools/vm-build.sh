@@ -20,10 +20,11 @@ rm -rf firmware
 mkdir firmware
 cp -r $W/apple/brcm $W/apple/apple firmware/
 make LLVM=1 ARCH=arm64 olddefconfig
-make LLVM=1 ARCH=arm64 -j8 Image.gz dtbs
+make LLVM=1 ARCH=arm64 -j$(nproc) Image.gz dtbs
 cp arch/arm64/boot/Image.gz arch/arm64/boot/dts/apple/t8015-d20.dtb arch/arm64/boot/dts/apple/t8015-d201.dtb arch/arm64/boot/dts/apple/t8015-d21.dtb arch/arm64/boot/dts/apple/t8015-d211.dtb $W/out/
 cd $W/hx-touchd
 [ -d mxml-3.1 ] || curl -L https://github.com/michaelrsweet/mxml/releases/download/v3.1/mxml-3.1.tar.gz | tar xz
-(cd mxml-3.1 && ./configure --disable-shared >/dev/null && make libmxml.a)
-make CC=gcc AR=ar LDFLAGS="-static -Lmxml-3.1 -Lmtfw"
+if [ "$(uname -m)" = aarch64 ]; then X=; else X=aarch64-linux-gnu-; fi
+(cd mxml-3.1 && ./configure --disable-shared ${X:+--host=aarch64-linux-gnu} >/dev/null && make libmxml.a)
+make CC=${X}gcc AR=${X}ar LDFLAGS="-static -Lmxml-3.1 -Lmtfw"
 cp hx-touchd $W/out/

@@ -10,7 +10,8 @@ git submodule update --init
 git reset -q --hard
 git clean -fdq
 git apply ../m1n1.patch
-PATH=/opt/homebrew/opt/rustup/bin:$PATH make -j8 CHAINLOADING=1 USE_CLANG=1 ARCH=aarch64-none-elf TOOLCHAIN=/opt/homebrew/opt/llvm@22/bin/ LLDDIR=/opt/homebrew/opt/lld@22/bin/ build/m1n1-idevice.macho build/monitor-stub.macho
+B=$(brew --prefix)
+PATH=$B/opt/rustup/bin:$PATH make -j$(sysctl -n hw.ncpu) CHAINLOADING=1 USE_CLANG=1 ARCH=aarch64-none-elf TOOLCHAIN=$B/opt/llvm@22/bin/ LLDDIR=$B/opt/lld@22/bin/ build/m1n1-idevice.macho build/monitor-stub.macho
 cp build/m1n1-idevice.macho build/monitor-stub.macho ../out/
 cd ..
 ls -l out/Image.gz out/t8015-d201.dtb out/hx-touchd out/m1n1-idevice.macho out/monitor-stub.macho
