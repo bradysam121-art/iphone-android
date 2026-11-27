@@ -1,5 +1,6 @@
 #!/bin/sh
 set -e
+cd "$(dirname "$0")/../out"
 SIZE=$(($1 * 512))
 B=$((SIZE / 4096))
 truncate -s "$SIZE" gpt.img
