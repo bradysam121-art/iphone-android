@@ -1,0 +1,4816 @@
+diff --git a/arch/arm64/boot/dts/apple/t8015-8.dtsi b/arch/arm64/boot/dts/apple/t8015-8.dtsi
+index bf13d2866..87bbed4fe 100644
+--- a/arch/arm64/boot/dts/apple/t8015-8.dtsi
++++ b/arch/arm64/boot/dts/apple/t8015-8.dtsi
+@@ -5,6 +5,7 @@
+  * Copyright (c) 2022, Konrad Dybcio <konradybcio@kernel.org>
+  */
+ 
++#include <dt-bindings/thermal/thermal.h>
+ #include "t8015.dtsi"
+ #include "t8015-common.dtsi"
+ 
+@@ -28,3 +29,212 @@ &pinctrl_aop {
+ 	/delete-property/ #interrupt-cells;
+ 	/delete-property/ interrupts;
+ };
++
++&i2c0 {
++	status = "okay";
++};
++
++&touchclk {
++	clock-frequency = <32768>;
++};
++
++&spi1 {
++	compatible = "apple,t8015-spi-legacy";
++	status = "okay";
++
++	touchscreen@0 {
++		compatible = "apple,t8015-multitouch";
++		reg = <0>;
++		spi-max-frequency = <8000000>;
++		clocks = <&touchclk>;
++		reset-gpios = <&pinctrl_ap 33 GPIO_ACTIVE_HIGH>;
++		cs-gpios = <&pinctrl_ap 138 GPIO_ACTIVE_HIGH>;
++		irq-gpios = <&pinctrl_ap 102 GPIO_ACTIVE_LOW>;
++	};
++};
++
++/ {
++	nco_clkref: clock-ref-nco {
++		compatible = "fixed-clock";
++		#clock-cells = <0>;
++		clock-frequency = <800000000>;
++		clock-output-names = "nco_ref";
++	};
++
++	sound {
++		compatible = "audio-graph-card2";
++		label = "iPhone Speaker";
++		links = <&mca_spk_port>;
++	};
++
++	soc {
++		nco: clock-controller@232044000 {
++			compatible = "apple,t8010-nco";
++			reg = <0x2 0x32044000 0x0 0x14000>;
++			clocks = <&nco_clkref>;
++			#clock-cells = <1>;
++		};
++
++		sio: dma-controller@22ee00000 {
++			compatible = "apple,t8015-sio";
++			reg = <0x2 0x2ee00000 0x0 0x20000>;
++			reg-names = "a7iop";
++			interrupt-parent = <&aic>;
++			interrupts = <AIC_IRQ 309 IRQ_TYPE_LEVEL_HIGH>,
++				     <AIC_IRQ 308 IRQ_TYPE_LEVEL_HIGH>,
++				     <AIC_IRQ 311 IRQ_TYPE_LEVEL_HIGH>,
++				     <AIC_IRQ 310 IRQ_TYPE_LEVEL_HIGH>;
++			power-domains = <&ps_sio>;
++			firmware-name = "apple/t8015-smartio.bin";
++			dma-channels = <64>;
++			#dma-cells = <1>;
++		};
++
++		mca: mca@22ea00000 {
++			compatible = "apple,t8015-mca";
++			reg = <0x2 0x2ea00000 0x0 0x18000>,
++			      <0x2 0x2eb00000 0x0 0x30000>;
++			interrupt-parent = <&aic>;
++			interrupts = <AIC_IRQ 297 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&nco 0>, <&nco 1>, <&nco 2>, <&nco 3>, <&nco 4>, <&nco 4>;
++			dmas = <&sio 0x30>, <&sio 0x31>;
++			dma-names = "tx2a", "rx2b";
++			power-domains = <&ps_mca2>, <&ps_mca0>, <&ps_mca1>, <&ps_mca2>,
++					<&ps_mca3>, <&ps_mca4>, <&ps_mca5>;
++			apple,direct-cluster = <2>;
++			apple,direct-port = <0>;
++			#sound-dai-cells = <1>;
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				mca_spk_port: port@0 {
++					reg = <0>;
++					mca_spk_ep: endpoint {
++						remote-endpoint = <&speaker_amp_ep>;
++						dai-format = "i2s";
++						frame-inversion;
++						bitclock-master;
++						frame-master;
++						dai-tdm-slot-num = <2>;
++						dai-tdm-slot-width = <32>;
++					};
++				};
++			};
++		};
++	};
++};
++
++&i2c2 {
++	status = "okay";
++
++	speaker_amp: codec@40 {
++		compatible = "apple,cs35l26";
++		reg = <0x40>;
++		reset-gpios = <&pinctrl_ap 9 GPIO_ACTIVE_HIGH>;
++		interrupts-extended = <&pinctrl_ap 37 IRQ_TYPE_LEVEL_LOW>;
++		cirrus,boost-ind-nanohenry = <1000>;
++		cirrus,sysclk-from-sclk;
++		#sound-dai-cells = <0>;
++
++		port {
++			speaker_amp_ep: endpoint {
++				remote-endpoint = <&mca_spk_ep>;
++				mclk-fs = <64>;
++			};
++		};
++	};
++};
++
++&cpu_e0 { #cooling-cells = <2>; };
++&cpu_e1 { #cooling-cells = <2>; };
++&cpu_e2 { #cooling-cells = <2>; };
++&cpu_e3 { #cooling-cells = <2>; };
++&cpu_p0 { #cooling-cells = <2>; };
++&cpu_p1 { #cooling-cells = <2>; };
++
++/ {
++	soc {
++		die_temp: thermal-sensor@2320bc000 {
++			compatible = "apple,t8015-thermal";
++			reg = <0x2 0x320bc000 0x0 0x8000>;
++			reg-names = "soc";
++			#thermal-sensor-cells = <1>;
++		};
++	};
++
++	thermal-zones {
++		pcluster-thermal {
++			polling-delay-passive = <250>;
++			polling-delay = <1000>;
++			thermal-sensors = <&die_temp 1>;
++
++			trips {
++				pcluster_warm: trip-warm {
++					temperature = <90000>;
++					hysteresis = <3000>;
++					type = "passive";
++				};
++				pcluster_hot: trip-hot {
++					temperature = <100000>;
++					hysteresis = <3000>;
++					type = "passive";
++				};
++				pcluster_crit: trip-crit {
++					temperature = <125000>;
++					hysteresis = <0>;
++					type = "critical";
++				};
++			};
++
++			cooling-maps {
++				map-warm {
++					trip = <&pcluster_warm>;
++					cooling-device = <&cpu_p0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu_p1 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++				map-hot {
++					trip = <&pcluster_hot>;
++					cooling-device = <&cpu_p0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu_p1 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu_e0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu_e1 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu_e2 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu_e3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++		};
++
++		soc-thermal {
++			polling-delay-passive = <250>;
++			polling-delay = <1000>;
++			thermal-sensors = <&die_temp 0>;
++
++			trips {
++				soc_hot: trip-hot {
++					temperature = <100000>;
++					hysteresis = <3000>;
++					type = "passive";
++				};
++				soc_crit: trip-crit {
++					temperature = <125000>;
++					hysteresis = <0>;
++					type = "critical";
++				};
++			};
++
++			cooling-maps {
++				map-hot {
++					trip = <&soc_hot>;
++					cooling-device = <&cpu_p0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu_p1 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu_e0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu_e1 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu_e2 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu_e3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++		};
++	};
++};
+diff --git a/arch/arm64/boot/dts/apple/t8015-d20.dts b/arch/arm64/boot/dts/apple/t8015-d20.dts
+index 35d79e2ce..428349f86 100644
+--- a/arch/arm64/boot/dts/apple/t8015-d20.dts
++++ b/arch/arm64/boot/dts/apple/t8015-d20.dts
+@@ -12,3 +12,7 @@ / {
+ 	compatible = "apple,d20", "apple,t8015", "apple,arm-platform";
+ 	model = "Apple iPhone 8 (Global)";
+ };
++
++&wifi0 {
++	brcm,board-type = "apple,apolloe";
++};
+diff --git a/arch/arm64/boot/dts/apple/t8015-d201.dts b/arch/arm64/boot/dts/apple/t8015-d201.dts
+index 31e0947fe..f4381a3c4 100644
+--- a/arch/arm64/boot/dts/apple/t8015-d201.dts
++++ b/arch/arm64/boot/dts/apple/t8015-d201.dts
+@@ -12,3 +12,7 @@ / {
+ 	compatible = "apple,d201", "apple,t8015", "apple,arm-platform";
+ 	model = "Apple iPhone 8 (GSM)";
+ };
++
++&wifi0 {
++	brcm,board-type = "apple,apollok";
++};
+diff --git a/drivers/clk/clk-apple-nco.c b/drivers/clk/clk-apple-nco.c
+index 478dd6546..cea313b08 100644
+--- a/drivers/clk/clk-apple-nco.c
++++ b/drivers/clk/clk-apple-nco.c
+@@ -276,7 +276,18 @@ static const struct clk_ops applnco_ops = {
+ 	.is_enabled = applnco_is_enabled,
+ };
+ 
++extern unsigned int ip8_gate;
++static int applnco_probe_real(struct platform_device *pdev);
+ static int applnco_probe(struct platform_device *pdev)
++{
++	if ((1) && !(ip8_gate & (1u << 4))) {
++		dev_info(&pdev->dev, "ip8: gated (bit 4)\n");
++		return -ENODEV;
++	}
++	return applnco_probe_real(pdev);
++}
++
++static int applnco_probe_real(struct platform_device *pdev)
+ {
+ 	struct device_node *np = pdev->dev.of_node;
+ 	struct clk_parent_data pdata = { .index = 0 };
+diff --git a/drivers/gpio/gpio-macsmc.c b/drivers/gpio/gpio-macsmc.c
+index 30d799b5f..510c6e967 100644
+--- a/drivers/gpio/gpio-macsmc.c
++++ b/drivers/gpio/gpio-macsmc.c
+@@ -232,7 +232,18 @@ static int macsmc_gpio_init_valid_mask(struct gpio_chip *gc,
+ 	return 0;
+ }
+ 
++extern unsigned int ip8_gate;
++static int macsmc_gpio_probe_real(struct platform_device *pdev);
+ static int macsmc_gpio_probe(struct platform_device *pdev)
++{
++	if ((1) && !(ip8_gate & (1u << 1))) {
++		dev_info(&pdev->dev, "ip8: gated (bit 1)\n");
++		return -ENODEV;
++	}
++	return macsmc_gpio_probe_real(pdev);
++}
++
++static int macsmc_gpio_probe_real(struct platform_device *pdev)
+ {
+ 	struct macsmc_gpio *smcgp;
+ 	struct apple_smc *smc = dev_get_drvdata(pdev->dev.parent);
+diff --git a/drivers/gpu/drm/drm_auth.c b/drivers/gpu/drm/drm_auth.c
+index e5013b870..338d03047 100644
+--- a/drivers/gpu/drm/drm_auth.c
++++ b/drivers/gpu/drm/drm_auth.c
+@@ -236,9 +236,6 @@ drm_master_check_perm(struct drm_device *dev, struct drm_file *file_priv)
+ 	    rcu_access_pointer(file_priv->pid) == task_tgid(current))
+ 		return 0;
+ 
+-	if (!capable(CAP_SYS_ADMIN))
+-		return -EACCES;
+-
+ 	return 0;
+ }
+ 
+@@ -256,8 +253,10 @@ int drm_setmaster_ioctl(struct drm_device *dev, void *data,
+ 	if (drm_is_current_master_locked(file_priv))
+ 		return ret;
+ 
+-	if (dev->master)
+-		return -EBUSY;
++	if (dev->master) {
++		pr_info("ip8: drm master taken by %s[%d]\n", current->comm, task_pid_nr(current));
++		drm_master_put(&dev->master);
++	}
+ 
+ 	if (!file_priv->master)
+ 		return -EINVAL;
+diff --git a/drivers/gpu/drm/drm_format_helper.c b/drivers/gpu/drm/drm_format_helper.c
+index 6cddf05c4..763303ef6 100644
+--- a/drivers/gpu/drm/drm_format_helper.c
++++ b/drivers/gpu/drm/drm_format_helper.c
+@@ -1040,6 +1040,35 @@ void drm_fb_xrgb8888_to_xrgb2101010(struct iosys_map *dst, const unsigned int *d
+ }
+ EXPORT_SYMBOL(drm_fb_xrgb8888_to_xrgb2101010);
+ 
++static u32 ip8_pixel_abgr8888_to_xrgb2101010(u32 pix)
++{
++	u32 r = pix & 0xff, g = (pix >> 8) & 0xff, b = (pix >> 16) & 0xff;
++
++	r = (r << 2) | (r >> 6);
++	g = (g << 2) | (g >> 6);
++	b = (b << 2) | (b >> 6);
++	return (r << 20) | (g << 10) | b;
++}
++
++static void ip8_abgr8888_to_xrgb2101010_line(void *dbuf, const void *sbuf, unsigned int pixels)
++{
++	drm_fb_xfrm_line_32to32(dbuf, sbuf, pixels, ip8_pixel_abgr8888_to_xrgb2101010);
++}
++
++void drm_fb_abgr8888_to_xrgb2101010(struct iosys_map *dst, const unsigned int *dst_pitch,
++				    const struct iosys_map *src, const struct drm_framebuffer *fb,
++				    const struct drm_rect *clip,
++				    struct drm_format_conv_state *state)
++{
++	static const u8 dst_pixsize[DRM_FORMAT_MAX_PLANES] = {
++		4,
++	};
++
++	drm_fb_xfrm(dst, dst_pitch, dst_pixsize, src, fb, clip, false, state,
++		    ip8_abgr8888_to_xrgb2101010_line);
++}
++EXPORT_SYMBOL(drm_fb_abgr8888_to_xrgb2101010);
++
+ static void drm_fb_xrgb8888_to_argb2101010_line(void *dbuf, const void *sbuf, unsigned int pixels)
+ {
+ 	drm_fb_xfrm_line_32to32(dbuf, sbuf, pixels, drm_pixel_xrgb8888_to_argb2101010);
+diff --git a/drivers/gpu/drm/sysfb/drm_sysfb_helper.h b/drivers/gpu/drm/sysfb/drm_sysfb_helper.h
+index 547f2327a..c26e16a2a 100644
+--- a/drivers/gpu/drm/sysfb/drm_sysfb_helper.h
++++ b/drivers/gpu/drm/sysfb/drm_sysfb_helper.h
+@@ -120,7 +120,7 @@ int drm_sysfb_plane_helper_get_scanout_buffer(struct drm_plane *plane,
+ 					      struct drm_scanout_buffer *sb);
+ 
+ #define DRM_SYSFB_PLANE_NFORMATS(_num_native) \
+-	((_num_native) + 1)
++	((_num_native) + 4)
+ 
+ #define DRM_SYSFB_PLANE_FORMAT_MODIFIERS \
+ 	DRM_FORMAT_MOD_LINEAR, \
+diff --git a/drivers/gpu/drm/sysfb/drm_sysfb_modeset.c b/drivers/gpu/drm/sysfb/drm_sysfb_modeset.c
+index d2de29caf..ff57a03e8 100644
+--- a/drivers/gpu/drm/sysfb/drm_sysfb_modeset.c
++++ b/drivers/gpu/drm/sysfb/drm_sysfb_modeset.c
+@@ -128,6 +128,9 @@ size_t drm_sysfb_build_fourcc_list(struct drm_device *dev,
+ 	 */
+ 	static const u32 extra_fourccs[] = {
+ 		DRM_FORMAT_XRGB8888,
++		DRM_FORMAT_ARGB8888,
++		DRM_FORMAT_ABGR8888,
++		DRM_FORMAT_XBGR8888,
+ 	};
+ 	static const size_t extra_nfourccs = ARRAY_SIZE(extra_fourccs);
+ 
+@@ -202,7 +205,10 @@ static drm_sysfb_blit_func drm_sysfb_get_blit_func(u32 dst_format, u32 src_forma
+ {
+ 	if (src_format == dst_format) {
+ 		return drm_sysfb_memcpy;
+-	} else if (src_format == DRM_FORMAT_XRGB8888) {
++	} else if ((src_format == DRM_FORMAT_ABGR8888 || src_format == DRM_FORMAT_XBGR8888) &&
++		   dst_format == DRM_FORMAT_XRGB2101010) {
++		return drm_fb_abgr8888_to_xrgb2101010;
++	} else if (src_format == DRM_FORMAT_XRGB8888 || src_format == DRM_FORMAT_ARGB8888) {
+ 		switch (dst_format) {
+ 		case DRM_FORMAT_RGB565:
+ 			return drm_fb_xrgb8888_to_rgb565;
+diff --git a/drivers/gpu/drm/sysfb/simpledrm.c b/drivers/gpu/drm/sysfb/simpledrm.c
+index 7e45fe44c..ed12691a5 100644
+--- a/drivers/gpu/drm/sysfb/simpledrm.c
++++ b/drivers/gpu/drm/sysfb/simpledrm.c
+@@ -1022,7 +1022,7 @@ DEFINE_DRM_GEM_FOPS(simpledrm_fops);
+ static struct drm_driver simpledrm_driver = {
+ 	DRM_GEM_SHMEM_DRIVER_OPS,
+ 	DRM_FBDEV_SHMEM_DRIVER_OPS,
+-	.name			= DRIVER_NAME,
++	.name			= "vkms",
+ 	.desc			= DRIVER_DESC,
+ 	.major			= DRIVER_MAJOR,
+ 	.minor			= DRIVER_MINOR,
+diff --git a/drivers/input/touchscreen/Kconfig b/drivers/input/touchscreen/Kconfig
+index 9782692a5..9b22f30c3 100644
+--- a/drivers/input/touchscreen/Kconfig
++++ b/drivers/input/touchscreen/Kconfig
+@@ -115,6 +115,10 @@ config TOUCHSCREEN_APPLE_HIDSPI
+ 	  To compile this driver as a module, choose M here: the
+ 	  module will be called apple_hidspi_ts.
+ 
++config TOUCHSCREEN_HX
++	tristate "Apple iPhone multitouch (Corellium hx-touch)"
++	depends on SPI
++
+ config TOUCHSCREEN_APPLE_Z2
+ 	tristate "Apple Z2 touchscreens"
+ 	depends on SPI && (ARCH_APPLE || COMPILE_TEST)
+diff --git a/drivers/input/touchscreen/Makefile b/drivers/input/touchscreen/Makefile
+index 162deaaf1..6d20be339 100644
+--- a/drivers/input/touchscreen/Makefile
++++ b/drivers/input/touchscreen/Makefile
+@@ -120,3 +120,4 @@ obj-$(CONFIG_TOUCHSCREEN_IQS5XX)	+= iqs5xx.o
+ obj-$(CONFIG_TOUCHSCREEN_IQS7211)	+= iqs7211.o
+ obj-$(CONFIG_TOUCHSCREEN_ZINITIX)	+= zinitix.o
+ obj-$(CONFIG_TOUCHSCREEN_HIMAX_HX83112B)	+= himax_hx83112b.o
++obj-$(CONFIG_TOUCHSCREEN_HX)	+= hx-touch.o
+diff --git a/drivers/input/touchscreen/hx-touch.c b/drivers/input/touchscreen/hx-touch.c
+new file mode 100644
+index 000000000..8bd06daa2
+--- /dev/null
++++ b/drivers/input/touchscreen/hx-touch.c
+@@ -0,0 +1,1434 @@
++/*
++ * Driver for multi-touch panels found on Hx SoC-base mobile devices.
++ *
++ * Copyright (C) 2020 Corellium LLC
++ *
++ * Based on: surface3_spi.c
++ *   Copyright (c) 2016 Red Hat Inc.
++ */
++
++#include <linux/kernel.h>
++
++#include <linux/delay.h>
++#include <linux/completion.h>
++#include <linux/clk.h>
++#include <linux/gpio/consumer.h>
++#include <linux/regulator/consumer.h>
++#include <linux/input.h>
++#include <linux/input/mt.h>
++#include <linux/interrupt.h>
++#include <linux/module.h>
++#include <linux/slab.h>
++#include <linux/of.h>
++#include <linux/spi/spi.h>
++#include <linux/miscdevice.h>
++#include <linux/uaccess.h>
++#include <linux/workqueue.h>
++#include <linux/debugfs.h>
++#include <linux/io.h>
++
++struct hxt_metrics {
++    int left, right;
++    int top, bottom;
++};
++
++#define HXT_IOC_MAGIC           'h'
++#define HXT_IOC_SET_CS          _IOW(HXT_IOC_MAGIC, 1, __u32)
++#define HXT_IOC_RESET           _IO(HXT_IOC_MAGIC, 2)
++#define HXT_IOC_READY           _IO(HXT_IOC_MAGIC, 3)
++#define HXT_IOC_SETUP_IRQ       _IO(HXT_IOC_MAGIC, 4)
++#define HXT_IOC_WAIT_IRQ        _IOW(HXT_IOC_MAGIC, 5, __u32)
++#define HXT_IOC_METRICS         _IOW(HXT_IOC_MAGIC, 6, struct hxt_metrics)
++
++#define MAX_DATA_CHUNK          16384
++
++static int ip8_rst_inv;
++module_param(ip8_rst_inv, int, 0644);
++static unsigned int ip8_pres_min = 1;
++module_param(ip8_pres_min, uint, 0644);
++static bool ip8_arm = true;
++module_param(ip8_arm, bool, 0644);
++static unsigned int ip8_edge_bottom = 120;
++module_param(ip8_edge_bottom, uint, 0644);
++static unsigned int ip8_edge_corner = 400;
++module_param(ip8_edge_corner, uint, 0644);
++static unsigned int ip8_edge_side = 24;
++module_param(ip8_edge_side, uint, 0644);
++static bool ip8_poll_always;
++module_param(ip8_poll_always, bool, 0644);
++static unsigned int ip8_poll_ms = 20;
++module_param(ip8_poll_ms, uint, 0644);
++static unsigned int ip8_rel_on = 40;
++module_param(ip8_rel_on, uint, 0644);
++static unsigned int ip8_rel_off = 15;
++module_param(ip8_rel_off, uint, 0644);
++static unsigned int ip8_tap_ms = 120;
++module_param(ip8_tap_ms, uint, 0644);
++static bool ip8_lift_hold = true;
++module_param(ip8_lift_hold, bool, 0644);
++
++struct hx_touch_data {
++    struct mutex mutex;
++    struct clk *clk;
++    struct spi_device *spi;
++    struct miscdevice misc_dev;
++    struct gpio_desc *gpiod_reset;
++    struct gpio_desc *gpiod_cs;
++    struct gpio_desc *gpiod_irq;
++    struct input_dev *input_dev;
++    struct regulator *regu_hv;
++    struct regulator *regu_core;
++    struct completion irq_done;
++    u32 generation;
++    int misc_dev_inuse;
++    int ready;
++    int virq;
++    u8 tx_data[MAX_DATA_CHUNK];
++    u8 rx_data[MAX_DATA_CHUNK];
++    unsigned rx_size, rx_rdptr;
++    struct hxt_metrics metrics;
++    unsigned read_tag;
++    struct delayed_work ip8_poll;
++    unsigned ip8_ok, ip8_bad, ip8_e1, ip8_shift, ip8_down, ip8_csum, ip8_ri, ip8_edge;
++    DECLARE_BITMAP(ip8_active, 256);
++    struct { u32 ms; u8 finger, state, valid, why; u16 pres, major; s16 rx, ry; u16 x, y; } ip8_clog[256];
++    unsigned ip8_ci;
++    unsigned ip8_polls;
++    struct work_struct ip8_sw;
++    unsigned ip8_s_ms, ip8_s_n, ip8_s_samples;
++    u32 ip8_s_t[4096];
++    u8 ip8_s_v[4096];
++    DECLARE_BITMAP(ip8_latched, 256);
++    struct { unsigned long t0; long long ax, ay, lx, ly; unsigned pmax; } ip8_tap[256];
++    u8 ip8_ring[8][16];
++    u8 ip8_fr[32][128];
++    u32 ip8_fr_ms[32];
++    u16 ip8_fr_len[32];
++    unsigned ip8_fi, ip8_wakes;
++    ktime_t ip8_last_xfer;
++};
++
++#define miscdev_to_hxt(md) container_of(md, struct hx_touch_data, misc_dev)
++
++static void hx_touch_process_report(struct hx_touch_data *hxt, u8 *data, unsigned len)
++{
++    unsigned ntouch = data[16], i, finger, state;
++    u8 *touch;
++    long long posx, posy;
++    unsigned widthm, widthu;
++    s16 angle;
++    int slot, valid;
++    unsigned fmax;
++
++    if(len < 24 + ntouch * 30) {
++        dev_dbg(&hxt->spi->dev, "packet too short for number of touches (%d, %d)\n", ntouch, len);
++        return;
++    }
++
++    fmax = 0;
++    for(i=0; i<ntouch; i++) {
++        touch = data + 24 + 30 * i;
++        if(touch[1] && touch[26] + ((unsigned)touch[27] << 8) > fmax)
++            fmax = touch[26] + ((unsigned)touch[27] << 8);
++    }
++
++    for(i=0; i<ntouch; i++) {
++        touch = data + 24 + 30 * i;
++        finger = touch[0];
++        state = touch[1];
++        posx = (s16)(touch[4] + ((unsigned)touch[5] << 8));
++        posy = (s16)(touch[6] + ((unsigned)touch[7] << 8));
++        widthm = touch[12] + ((unsigned)touch[13] << 8);
++        widthu = touch[14] + ((unsigned)touch[15] << 8);
++        angle = touch[16] + ((unsigned)touch[17] << 8);
++
++        posx = (4096 * (posx - hxt->metrics.left)) / (hxt->metrics.right - hxt->metrics.left);
++        posy = (4096 * (posy - hxt->metrics.top)) / (hxt->metrics.bottom - hxt->metrics.top);
++        angle = 0x4000 - angle;
++
++#if 0
++        pr_info(">> %d,%d: %d,%d [%d:%d,%d:%d] %dx%d@%d\n", finger, state, posx, posy, hxt->metrics.left, hxt->metrics.right, hxt->metrics.top, hxt->metrics.bottom, widthm, widthu, angle);
++#endif
++        slot = input_mt_get_slot_by_key(hxt->input_dev, finger);
++        if(slot >= 0) {
++            input_mt_slot(hxt->input_dev, slot);
++            {
++                unsigned pres = touch[26] + ((unsigned)touch[27] << 8);
++                valid = state != 0 && pres >= ip8_pres_min;
++                if(valid && pres * 100 < fmax * (test_bit(finger, hxt->ip8_active) ? ip8_rel_off : ip8_rel_on))
++                    valid = 0;
++                if(posx <= 0 && posy >= 4095)
++                    valid = 0;
++                if(state == 0) {
++                    clear_bit(finger, hxt->ip8_latched);
++                } else if(!test_bit(finger, hxt->ip8_active) &&
++                          ((posy >= 4096 - (long long)ip8_edge_bottom && posx <= (long long)ip8_edge_corner) ||
++                           posx <= (long long)ip8_edge_side ||
++                           posx >= 4096 - (long long)ip8_edge_side)) {
++                    if(!test_and_set_bit(finger, hxt->ip8_latched))
++                        hxt->ip8_edge++;
++                }
++                if(test_bit(finger, hxt->ip8_latched))
++                    valid = 0;
++                {
++                    unsigned ci = hxt->ip8_ci++ & 255;
++                    unsigned pres = touch[26] + ((unsigned)touch[27] << 8);
++
++                    hxt->ip8_clog[ci].ms = jiffies_to_msecs(jiffies);
++                    hxt->ip8_clog[ci].finger = finger;
++                    hxt->ip8_clog[ci].state = state;
++                    hxt->ip8_clog[ci].valid = valid;
++                    hxt->ip8_clog[ci].why = test_bit(finger, hxt->ip8_latched) ? 'E' :
++                        (posx <= 0 && posy >= 4095) ? 'G' : (state == 0) ? 'S' : (pres < ip8_pres_min) ? 'P' : '-';
++                    hxt->ip8_clog[ci].pres = pres;
++                    hxt->ip8_clog[ci].major = touch[18] + ((unsigned)touch[19] << 8);
++                    hxt->ip8_clog[ci].rx = (s16)(touch[4] + ((unsigned)touch[5] << 8));
++                    hxt->ip8_clog[ci].ry = (s16)(touch[6] + ((unsigned)touch[7] << 8));
++                    hxt->ip8_clog[ci].x = clamp_val(posx, 0, 4096) * 750 / 4096;
++                    hxt->ip8_clog[ci].y = clamp_val(posy, 0, 4096) * 1334 / 4096;
++                }
++                if(valid) {
++                    unsigned pr = touch[26] + ((unsigned)touch[27] << 8);
++                    typeof(hxt->ip8_tap[0]) *tp = &hxt->ip8_tap[finger];
++
++                    if(!test_bit(finger, hxt->ip8_active)) {
++                        tp->t0 = jiffies;
++                        tp->ax = tp->lx = posx;
++                        tp->ay = tp->ly = posy;
++                        tp->pmax = pr;
++                    }
++                    if(pr > tp->pmax)
++                        tp->pmax = pr;
++                    if(time_before(jiffies, tp->t0 + msecs_to_jiffies(ip8_tap_ms))) {
++                        posx = tp->ax;
++                        posy = tp->ay;
++                    } else if(ip8_lift_hold && pr * 3 < tp->pmax) {
++                        posx = tp->lx;
++                        posy = tp->ly;
++                    }
++                    tp->lx = posx;
++                    tp->ly = posy;
++                }
++                if(valid)
++                    set_bit(finger, hxt->ip8_active);
++                else
++                    clear_bit(finger, hxt->ip8_active);
++            }
++            input_mt_report_slot_state(hxt->input_dev, MT_TOOL_FINGER, valid);
++            if(valid) {
++                hxt->ip8_down++;
++                input_report_abs(hxt->input_dev, ABS_MT_POSITION_X, posx);
++                input_report_abs(hxt->input_dev, ABS_MT_POSITION_Y, posy);
++                input_report_abs(hxt->input_dev, ABS_MT_WIDTH_MAJOR, widthm);
++                input_report_abs(hxt->input_dev, ABS_MT_WIDTH_MINOR, widthu);
++                input_report_abs(hxt->input_dev, ABS_MT_ORIENTATION, angle);
++                input_report_abs(hxt->input_dev, ABS_MT_TOUCH_MAJOR, touch[18] + ((unsigned)touch[19] << 8));
++                input_report_abs(hxt->input_dev, ABS_MT_TOUCH_MINOR, touch[20] + ((unsigned)touch[21] << 8));
++            }
++        }
++    }
++
++    input_mt_sync_frame(hxt->input_dev);
++    input_sync(hxt->input_dev);
++}
++
++static int hx_touch_read_report(struct hx_touch_data *hxt)
++{
++    struct spi_transfer xfer = { 0 };
++    u8 readpkt[64] = { 0xEB, 1 + hxt->read_tag };
++    int ret;
++    unsigned len, i, g1done = 0, g1len = 0, step;
++    u16 csum;
++
++    gpiod_direction_output(hxt->gpiod_cs, 0);
++    usleep_range(1000, 2000);
++    readpkt[14] = 0xEC + hxt->read_tag;
++    xfer.tx_buf = readpkt;
++    xfer.rx_buf = readpkt;
++    xfer.len = 16;
++    ret = spi_sync_transfer(hxt->spi, &xfer, 1);
++    gpiod_direction_output(hxt->gpiod_cs, 1);
++    usleep_range(1000, 2000);
++    if(ret) {
++        dev_warn(&hxt->spi->dev, "spi_sync_transfer returned %d\n", ret);
++        return ret;
++    }
++
++    if(hxt->generation == 1) {
++        if(readpkt[0] == 0) {
++            g1done = 1;
++        } else {
++            g1len = readpkt[1] + ((unsigned)readpkt[2] << 8);
++            g1len += 5;
++            if(g1len < 16)
++                g1len = 16;
++        }
++    }
++
++    gpiod_direction_output(hxt->gpiod_cs, 0);
++    usleep_range(1000, 2000);
++    if(hxt->generation == 1) {
++        memset(readpkt, 0, 16);
++        readpkt[0] = 0xEB;
++        readpkt[1] = 1 + hxt->read_tag;
++        readpkt[2] = 1;
++        step = 16;
++        xfer.len = g1len < step ? g1len : step;
++    } else {
++        memset(readpkt, 0xA5, 16);
++        xfer.len = step = sizeof(readpkt);
++    }
++    xfer.tx_buf = readpkt;
++    xfer.rx_buf = readpkt;
++    ret = spi_sync_transfer(hxt->spi, &xfer, 1);
++    if(ret) {
++        gpiod_direction_output(hxt->gpiod_cs, 1);
++        dev_warn(&hxt->spi->dev, "spi_sync_transfer returned %d\n", ret);
++        return ret;
++    }
++
++    if(hxt->generation == 1 && (!readpkt[0] || readpkt[0] == 0xE1)) {
++        gpiod_direction_output(hxt->gpiod_cs, 1);
++        usleep_range(1000, 2000);
++        return g1done ? -ENOENT : 0;
++    }
++
++    if(hxt->generation != 1) {
++        unsigned o, found = 0xff;
++
++        for(o = 0; o + 5 <= 16; o++) {
++            u8 *h = readpkt + o;
++            unsigned l = h[2] + ((unsigned)h[3] << 8);
++
++            if((h[0] & 0xFE) == 0xEA && (h[1] == 1 || h[1] == 2) && l <= 326 &&
++               !((h[0] + h[1] + h[2] + h[3] + h[4]) & 0xFF)) {
++                found = o;
++                break;
++            }
++        }
++        if(found != 0xff) {
++            if(found) {
++                memmove(readpkt, readpkt + found, step - found);
++                step -= found;
++                hxt->ip8_shift++;
++            }
++            hxt->read_tag = readpkt[1] - 1;
++        }
++    }
++
++    if(hxt->generation != 1 && readpkt[0] == 0xE1) {
++        unsigned plen = ((readpkt[1] + ((unsigned)readpkt[2] << 8)) + 8) & ~3u;
++
++        gpiod_direction_output(hxt->gpiod_cs, 1);
++        if(plen < 24 || plen > 400) {
++            usleep_range(1000, 2000);
++            return -EAGAIN;
++        }
++        usleep_range(200, 400);
++        gpiod_direction_output(hxt->gpiod_cs, 0);
++        usleep_range(200, 400);
++        memset(&xfer, 0, sizeof(xfer));
++        xfer.rx_buf = hxt->rx_data;
++        xfer.len = plen;
++        ret = spi_sync_transfer(hxt->spi, &xfer, 1);
++        gpiod_direction_output(hxt->gpiod_cs, 1);
++        hxt->read_tag = !hxt->read_tag;
++        if(ret)
++            return ret;
++        hxt->ip8_e1++;
++        hx_touch_process_report(hxt, hxt->rx_data + 5, plen - 5);
++        return 0;
++    }
++
++    len = readpkt[2] + ((unsigned)readpkt[3] << 8);
++    if(((readpkt[0] + readpkt[1] + readpkt[2] + readpkt[3] + readpkt[4]) & 0xFF) || len > 326 || (readpkt[0] & 0xFE) != 0xEA || readpkt[1] != 1 + hxt->read_tag) {
++        gpiod_direction_output(hxt->gpiod_cs, 1);
++        usleep_range(1000, 2000);
++        if(readpkt[0])
++            dev_warn_ratelimited(&hxt->spi->dev, "invalid read header: %02x %02x %02x %02x %02x\n", readpkt[0], readpkt[1], readpkt[2], readpkt[3], readpkt[4]);
++        hxt->ip8_bad++;
++        return readpkt[0] ? -EAGAIN : -EINVAL;
++    }
++
++    memcpy(hxt->rx_data, readpkt + 5, step - 5);
++    if(len > step - 5) {
++        xfer.tx_buf = NULL;
++        xfer.rx_buf = hxt->rx_data + step - 5;
++        xfer.len = len - (step - 5);
++        ret = spi_sync_transfer(hxt->spi, &xfer, 1);
++        if(ret) {
++            gpiod_direction_output(hxt->gpiod_cs, 1);
++            dev_warn(&hxt->spi->dev, "spi_sync_transfer returned %d\n", ret);
++            return ret;
++        }
++    }
++    gpiod_direction_output(hxt->gpiod_cs, 1);
++
++    hxt->read_tag = !hxt->read_tag;
++
++    len -= 2;
++    csum = hxt->rx_data[len] + ((unsigned)hxt->rx_data[len + 1] << 8);
++    for(i=0; i<len; i++)
++        csum -= hxt->rx_data[i];
++    if(csum) {
++        usleep_range(1000, 2000);
++        dev_warn(&hxt->spi->dev, "invalid data checksum: %04x\n", csum);
++        return -EINVAL;
++    }
++
++    hx_touch_process_report(hxt, hxt->rx_data, len);
++    usleep_range(1000, 2000);
++
++    return 0;
++}
++
++static int __maybe_unused hx_touch_read_report_z2(struct hx_touch_data *hxt)
++{
++    struct spi_transfer xfer = { 0 };
++    u8 cmd[16] = { 0 };
++    u8 *rx = hxt->rx_data;
++    unsigned plen;
++    int ret;
++
++    cmd[0] = 0xEB;
++    cmd[1] = hxt->read_tag + 1;
++    cmd[14] = 0xEB + cmd[1];
++    hxt->read_tag = !hxt->read_tag;
++
++    gpiod_direction_output(hxt->gpiod_cs, 0);
++    usleep_range(100, 200);
++    xfer.tx_buf = cmd;
++    xfer.rx_buf = rx;
++    xfer.len = sizeof(cmd);
++    ret = spi_sync_transfer(hxt->spi, &xfer, 1);
++    gpiod_direction_output(hxt->gpiod_cs, 1);
++    if(ret)
++        return ret;
++
++    if(rx[0] != 0xE1) {
++        hxt->ip8_bad++;
++        return -ENODATA;
++    }
++
++    plen = ((rx[1] + ((unsigned)rx[2] << 8)) + 8) & ~3u;
++    if(plen < 8 || plen > 1024) {
++        hxt->ip8_bad++;
++        return -EINVAL;
++    }
++
++    usleep_range(100, 200);
++    gpiod_direction_output(hxt->gpiod_cs, 0);
++    usleep_range(100, 200);
++    memset(&xfer, 0, sizeof(xfer));
++    xfer.rx_buf = rx;
++    xfer.len = plen;
++    ret = spi_sync_transfer(hxt->spi, &xfer, 1);
++    gpiod_direction_output(hxt->gpiod_cs, 1);
++    if(ret)
++        return ret;
++
++    hxt->ip8_e1++;
++    if(plen - 5 > 16)
++        hx_touch_process_report(hxt, rx + 5, plen - 5);
++    return 0;
++}
++
++static u8 ip8_a5[1100];
++static struct hx_touch_data *ip8_hxt;
++
++static int hx_g2_spi(struct hx_touch_data *hxt, const void *tx, void *rx, unsigned len)
++{
++    struct spi_transfer x = { .tx_buf = tx, .rx_buf = rx, .len = len };
++
++    return spi_sync_transfer(hxt->spi, &x, 1);
++}
++
++static void hx_g2_cs(struct hx_touch_data *hxt, int on);
++
++static void hx_ios_wake(struct hx_touch_data *hxt)
++{
++    u8 cmd[16] = { 0xEE }, rx[16];
++
++    if(ktime_ms_delta(ktime_get(), hxt->ip8_last_xfer) < 100)
++        return;
++    cmd[14] = 0xEE;
++    gpiod_direction_output(hxt->gpiod_cs, 0);
++    usleep_range(1000, 1200);
++    hx_g2_spi(hxt, cmd, rx, 16);
++    gpiod_direction_output(hxt->gpiod_cs, 1);
++    hxt->ip8_wakes++;
++    usleep_range(2000, 2200);
++}
++
++static void hx_g2_cs(struct hx_touch_data *hxt, int on)
++{
++    if(on && hxt->ready)
++        hx_ios_wake(hxt);
++    if(!on)
++        hxt->ip8_last_xfer = ktime_get();
++    gpiod_direction_output(hxt->gpiod_cs, on ? 0 : 1);
++    usleep_range(1000, 1200);
++}
++
++static int __maybe_unused hx_touch_read_frame_g2(struct hx_touch_data *hxt)
++{
++    u8 cmd[16] = { 0 };
++    u8 *rx = hxt->rx_data, *h = NULL, *data;
++    unsigned len = 0, total, o, i;
++    u16 csum;
++    int ret;
++
++    cmd[0] = 0xEB;
++    cmd[1] = 1 + hxt->read_tag;
++    cmd[14] = 0xEB + cmd[1];
++
++    hx_g2_cs(hxt, 1);
++    ret = hx_g2_spi(hxt, cmd, rx, 16);
++    hx_g2_cs(hxt, 0);
++    if(ret)
++        return ret;
++
++    hx_g2_cs(hxt, 1);
++    ret = hx_g2_spi(hxt, ip8_a5, rx, 16);
++    if(ret)
++        goto out;
++    memcpy(hxt->ip8_ring[hxt->ip8_ri++ & 7], rx, 16);
++
++    if(rx[0] == 0xE1) {
++        total = rx[1] + ((unsigned)rx[2] << 8) + 2;
++        if(total > 16 && total <= 1024)
++            ret = hx_g2_spi(hxt, ip8_a5, rx + 16, total - 16);
++        hxt->ip8_e1++;
++        if(!ret)
++            ret = -ENODATA;
++        goto out;
++    }
++
++    for(o = 0; o + 5 <= 16; o++) {
++        h = rx + o;
++        len = h[2] + ((unsigned)h[3] << 8);
++        if((h[0] & 0xFE) == 0xEA && (h[1] == 1 || h[1] == 2) && len >= 2 && len <= 1024 &&
++           !((h[0] + h[1] + h[2] + h[3] + h[4]) & 0xFF))
++            break;
++    }
++    if(o + 5 > 16) {
++        hxt->ip8_bad++;
++        ret = -EINVAL;
++        goto out;
++    }
++    if(o)
++        hxt->ip8_shift++;
++
++    total = o + 5 + len;
++    if(total > 16)
++        ret = hx_g2_spi(hxt, ip8_a5, rx + 16, total - 16);
++    hx_g2_cs(hxt, 0);
++    if(ret)
++        return ret;
++
++    hxt->read_tag = h[1] == 1;
++
++    data = h + 5;
++    len -= 2;
++    csum = data[len] + ((unsigned)data[len + 1] << 8);
++    for(i = 0; i < len; i++)
++        csum -= data[i];
++    if(csum) {
++        hxt->ip8_csum++;
++        return -EINVAL;
++    }
++
++    hx_touch_process_report(hxt, data, len);
++    return 0;
++
++out:
++    hx_g2_cs(hxt, 0);
++    return ret;
++}
++
++static void hx_z2_cmd(struct hx_touch_data *hxt, const u8 *b, unsigned n)
++{
++    u8 cmd[16] = { 0 }, rx[16];
++    unsigned i, sum = 0;
++
++    memcpy(cmd, b, n);
++    for(i = 0; i < 14; i++)
++        sum += cmd[i];
++    cmd[14] = sum;
++    cmd[15] = sum >> 8;
++    hx_g2_cs(hxt, 1);
++    hx_g2_spi(hxt, cmd, rx, 16);
++    hx_g2_cs(hxt, 0);
++}
++
++static void hx_touch_arm(struct hx_touch_data *hxt)
++{
++    static const u8 w72[] = { 0xe4, 0x72, 0x08, 0x00, 0x01, 0, 0, 0, 0, 0, 0 };
++    static const u8 w70[] = { 0xe4, 0x70, 0x01, 0x08 };
++    static const u8 wc8[] = { 0xe4, 0xc8, 0x01, 0x08 };
++    static const u8 last[] = { 0xe1 };
++
++    if(!ip8_arm || hxt->generation == 1)
++        return;
++    hx_z2_cmd(hxt, w72, sizeof(w72));
++    hx_z2_cmd(hxt, last, 1);
++    hx_z2_cmd(hxt, w70, sizeof(w70));
++    hx_z2_cmd(hxt, last, 1);
++    hx_z2_cmd(hxt, wc8, sizeof(wc8));
++    hx_z2_cmd(hxt, last, 1);
++    dev_info(&hxt->spi->dev, "ip8: controller armed (72 active, 70, c8)\n");
++}
++
++static bool ip8_last_ok = true;
++
++static int hx_ios_result_len(struct hx_touch_data *hxt, unsigned *len)
++{
++    u8 *tx = hxt->tx_data, *rx = hxt->rx_data;
++    unsigned i;
++    u16 sum;
++    int ret;
++
++    memset(tx, 0, 16);
++    tx[0] = 0xEB;
++    tx[1] = 1 + hxt->read_tag;
++    for(sum = 0, i = 0; i < 14; i++)
++        sum += tx[i];
++    tx[14] = sum;
++    tx[15] = sum >> 8;
++    memset(rx, 0, 16);
++    hx_g2_cs(hxt, 1);
++    ret = hx_g2_spi(hxt, tx, rx, 16);
++    hx_g2_cs(hxt, 0);
++    if(ret)
++        return ret;
++    memcpy(hxt->ip8_ring[hxt->ip8_ri++ & 7], rx, 16);
++    if((rx[0] & 0xF0) != 0xE0) {
++        hxt->ip8_bad++;
++        return -EAGAIN;
++    }
++    for(sum = 0, i = 0; i < 14; i++)
++        sum += rx[i];
++    if(sum != (rx[14] | ((u16)rx[15] << 8))) {
++        hxt->ip8_csum++;
++        return -EAGAIN;
++    }
++    *len = rx[1] | ((unsigned)rx[2] << 8);
++    return 0;
++}
++
++static int hx_ios_result_data(struct hx_touch_data *hxt, unsigned len)
++{
++    u8 *tx = hxt->tx_data, *rx = hxt->rx_data;
++    unsigned wire = len + 5, i, n;
++    u16 sum;
++    int ret;
++
++    if(wire > 1024) {
++        hxt->ip8_bad++;
++        return -EMSGSIZE;
++    }
++    if(wire < 16)
++        wire = 16;
++    memset(tx, 0, wire);
++    tx[0] = 0xEB;
++    tx[1] = 1 + hxt->read_tag;
++    tx[2] = 0x01;
++    for(sum = 0, i = 0; i < 14; i++)
++        sum += tx[i];
++    tx[wire - 2] = sum;
++    tx[wire - 1] = sum >> 8;
++    memset(rx, 0, wire);
++    hx_g2_cs(hxt, 1);
++    ret = hx_g2_spi(hxt, tx, rx, wire);
++    hx_g2_cs(hxt, 0);
++    if(ret)
++        return ret;
++    memcpy(hxt->ip8_ring[hxt->ip8_ri++ & 7], rx, 16);
++    if(rx[0] != 0xEA && rx[0] != 0xEB) {
++        hxt->ip8_e1++;
++        return -EAGAIN;
++    }
++    if((rx[0] + rx[1] + rx[2] + rx[3] + rx[4]) & 0xFF) {
++        hxt->ip8_bad++;
++        return -EAGAIN;
++    }
++    n = rx[2] | ((unsigned)rx[3] << 8);
++    if(!(n & ~2u))
++        return 0;
++    if(n + 5 > wire) {
++        hxt->ip8_bad++;
++        return -EAGAIN;
++    }
++    {
++        unsigned k = hxt->ip8_fi++ & 31;
++
++        memcpy(hxt->ip8_fr[k], rx, min(wire, 128u));
++        hxt->ip8_fr_len[k] = wire;
++        hxt->ip8_fr_ms[k] = ktime_to_ms(ktime_get());
++    }
++    sum = rx[wire - 2] | ((u16)rx[wire - 1] << 8);
++    for(i = 0; i < n - 2; i++)
++        sum -= rx[5 + i];
++    if(sum) {
++        hxt->ip8_csum++;
++        return -EAGAIN;
++    }
++    hx_touch_process_report(hxt, rx + 5, n - 2);
++    return 0;
++}
++
++static int hx_touch_read_frame_d21(struct hx_touch_data *hxt)
++{
++    unsigned len = 0, tries;
++    int ret = -EAGAIN;
++
++    for(tries = 0; tries < 5; tries++) {
++        if(tries)
++            usleep_range(1000, 1100);
++        if(!ip8_last_ok)
++            hx_ios_result_len(hxt, &len);
++        ret = hx_ios_result_len(hxt, &len);
++        if(!ret && len) {
++            usleep_range(125, 150);
++            ret = hx_ios_result_data(hxt, len);
++        }
++        ip8_last_ok = !ret;
++        if(!ret) {
++            hxt->read_tag = !hxt->read_tag;
++            return len ? 0 : -ENODATA;
++        }
++    }
++    return ret;
++}
++
++static void hx_touch_read_all_reports(struct hx_touch_data *hxt)
++{
++    unsigned max;
++    int ret;
++
++    if(hxt->generation != 1) {
++        ret = hx_touch_read_frame_d21(hxt);
++        if(!ret)
++            hxt->ip8_ok++;
++        return;
++    }
++
++    max = 4;
++    while(max --) {
++        ret = hx_touch_read_report(hxt);
++        if(ret)
++            break;
++        hxt->ip8_ok++;
++    }
++}
++
++static ssize_t ip8_stats_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++    struct hx_touch_data *hxt = spi_get_drvdata(to_spi_device(dev));
++
++    return sysfs_emit(buf, "ok=%u bad=%u e1=%u shift=%u down=%u csum=%u tag=%u edge=%u polls=%u\n", hxt->ip8_ok, hxt->ip8_bad, hxt->ip8_e1, hxt->ip8_shift, hxt->ip8_down, hxt->ip8_csum, hxt->read_tag, hxt->ip8_edge, hxt->ip8_polls);
++}
++static DEVICE_ATTR_RO(ip8_stats);
++
++static ssize_t ip8_last_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++    struct hx_touch_data *hxt = spi_get_drvdata(to_spi_device(dev));
++    unsigned i, n = 0;
++
++    for(i = 0; i < 8; i++)
++        n += sysfs_emit_at(buf, n, "%*ph\n", 16, hxt->ip8_ring[(hxt->ip8_ri + i) & 7]);
++    return n;
++}
++static DEVICE_ATTR_RO(ip8_last);
++
++static ssize_t ip8_frames_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++    struct hx_touch_data *hxt = spi_get_drvdata(to_spi_device(dev));
++    unsigned i, n = 0;
++
++    n += sysfs_emit_at(buf, n, "wakes=%u\n", hxt->ip8_wakes);
++    for(i = 0; i < 32 && n < PAGE_SIZE - 400; i++) {
++        unsigned k = (hxt->ip8_fi + i) & 31, l = min_t(unsigned, hxt->ip8_fr_len[k], 128);
++
++        if(!l)
++            continue;
++        n += sysfs_emit_at(buf, n, "%u %*phN\n", hxt->ip8_fr_ms[k], l, hxt->ip8_fr[k]);
++    }
++    return n;
++}
++static DEVICE_ATTR_RO(ip8_frames);
++
++static u8 ip8_rep_buf[300];
++static int ip8_rep_len;
++
++static ssize_t ip8_rep_write(struct file *f, const char __user *ub, size_t n, loff_t *off)
++{
++    struct hx_touch_data *hxt = ip8_hxt;
++    char in[32];
++    unsigned id, len, i, wire;
++    u8 *tx, *rx;
++    u16 sum;
++    int ret;
++
++    if(!hxt || n >= sizeof(in))
++        return -EINVAL;
++    if(copy_from_user(in, ub, n))
++        return -EFAULT;
++    in[n] = 0;
++    if(sscanf(in, "%x %x", &id, &len) != 2 || !len || len > 280)
++        return -EINVAL;
++    tx = kzalloc(300, GFP_KERNEL);
++    rx = kzalloc(300, GFP_KERNEL);
++    if(!tx || !rx) {
++        kfree(tx);
++        kfree(rx);
++        return -ENOMEM;
++    }
++    tx[0] = len <= 11 ? 0xE6 : 0xE7;
++    tx[1] = id;
++    tx[3] = len;
++    tx[4] = len >> 8;
++    for(sum = 0, i = 0; i < 5; i++)
++        sum += tx[i];
++    tx[14] = sum;
++    tx[15] = sum >> 8;
++    mutex_lock(&hxt->mutex);
++    hx_g2_cs(hxt, 1);
++    ret = hx_g2_spi(hxt, tx, rx, 16);
++    hx_g2_cs(hxt, 0);
++    usleep_range(125, 150);
++    tx[2] = 1;
++    sum += 1;
++    wire = 16;
++    if(tx[0] == 0xE7) {
++        tx[14] = tx[15] = 0;
++        wire = max(16u, len + 5);
++        tx[len + 3] = sum;
++        tx[len + 4] = sum >> 8;
++    } else {
++        tx[14] = sum;
++        tx[15] = sum >> 8;
++    }
++    if(!ret) {
++        hx_g2_cs(hxt, 1);
++        ret = hx_g2_spi(hxt, tx, rx, wire);
++        hx_g2_cs(hxt, 0);
++    }
++    mutex_unlock(&hxt->mutex);
++    if(!ret) {
++        memcpy(ip8_rep_buf, rx, min(wire, 300u));
++        ip8_rep_len = wire;
++    }
++    kfree(tx);
++    kfree(rx);
++    return ret ? ret : n;
++}
++
++static ssize_t ip8_rep_read(struct file *f, char __user *ub, size_t n, loff_t *off)
++{
++    char *out = kmalloc(1024, GFP_KERNEL);
++    int len, r;
++
++    if(!out)
++        return -ENOMEM;
++    len = scnprintf(out, 1024, "%*phN\n", ip8_rep_len, ip8_rep_buf);
++    r = simple_read_from_buffer(ub, n, off, out, len);
++    kfree(out);
++    return r;
++}
++
++static const struct file_operations ip8_rep_fops = {
++    .read = ip8_rep_read,
++    .write = ip8_rep_write,
++};
++
++static ssize_t ip8_contacts_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++    struct hx_touch_data *hxt = spi_get_drvdata(to_spi_device(dev));
++    unsigned i, n = 0, start = hxt->ip8_ci > 256 ? hxt->ip8_ci - 256 : 0;
++
++    for(i = start; i < hxt->ip8_ci && n < PAGE_SIZE - 80; i++) {
++        unsigned c = i & 255;
++        n += sysfs_emit_at(buf, n, "%u f%u s%u %c%c p%u m%u raw%d,%d px%u,%u\n",
++                           hxt->ip8_clog[c].ms, hxt->ip8_clog[c].finger, hxt->ip8_clog[c].state,
++                           hxt->ip8_clog[c].valid ? 'V' : 'x', hxt->ip8_clog[c].why,
++                           hxt->ip8_clog[c].pres, hxt->ip8_clog[c].major,
++                           hxt->ip8_clog[c].rx, hxt->ip8_clog[c].ry, hxt->ip8_clog[c].x, hxt->ip8_clog[c].y);
++    }
++    return n;
++}
++static DEVICE_ATTR_RO(ip8_contacts);
++
++static void ip8_sample_work(struct work_struct *w)
++{
++    struct hx_touch_data *hxt = container_of(w, struct hx_touch_data, ip8_sw);
++    ktime_t t0 = ktime_get(), now;
++    int last = -1, v;
++    u64 us;
++
++    hxt->ip8_s_n = 0;
++    hxt->ip8_s_samples = 0;
++    do {
++        v = gpiod_get_raw_value(hxt->gpiod_irq);
++        now = ktime_get();
++        us = ktime_us_delta(now, t0);
++        hxt->ip8_s_samples++;
++        if(v != last && hxt->ip8_s_n < 4096) {
++            hxt->ip8_s_t[hxt->ip8_s_n] = us;
++            hxt->ip8_s_v[hxt->ip8_s_n] = v;
++            hxt->ip8_s_n++;
++            last = v;
++        }
++        udelay(10);
++        if(!(hxt->ip8_s_samples & 1023))
++            cond_resched();
++    } while(us < (u64)hxt->ip8_s_ms * 1000);
++}
++
++static ssize_t ip8_irqsample_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++    struct hx_touch_data *hxt = spi_get_drvdata(to_spi_device(dev));
++    unsigned i, n;
++
++    n = sysfs_emit(buf, "samples=%u changes=%u\n", hxt->ip8_s_samples, hxt->ip8_s_n);
++    for(i = 0; i < hxt->ip8_s_n && n < PAGE_SIZE - 32; i++)
++        n += sysfs_emit_at(buf, n, "%u %u\n", hxt->ip8_s_t[i], hxt->ip8_s_v[i]);
++    return n;
++}
++static ssize_t ip8_irqsample_store(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
++{
++    struct hx_touch_data *hxt = spi_get_drvdata(to_spi_device(dev));
++    unsigned ms;
++
++    if(kstrtouint(buf, 0, &ms) || !ms || ms > 30000)
++        return -EINVAL;
++    hxt->ip8_s_ms = ms;
++    schedule_work(&hxt->ip8_sw);
++    return count;
++}
++static DEVICE_ATTR_RW(ip8_irqsample);
++
++static void hx_touch_ip8_poll(struct work_struct *work)
++{
++    struct hx_touch_data *hxt = container_of(to_delayed_work(work), struct hx_touch_data, ip8_poll);
++
++    if(!hxt->misc_dev_inuse)
++        return;
++    if(hxt->ready && (ip8_poll_always || gpiod_get_value(hxt->gpiod_irq))) {
++        mutex_lock(&hxt->mutex);
++        if(hxt->ready) {
++            if(ip8_poll_always)
++                hxt->ip8_polls++;
++            hx_touch_read_all_reports(hxt);
++        }
++        mutex_unlock(&hxt->mutex);
++    }
++    schedule_delayed_work(&hxt->ip8_poll, msecs_to_jiffies(max(ip8_poll_ms, 2u)));
++}
++
++static irqreturn_t hx_touch_irq_handler(int irq, void *dev_id)
++{
++    struct hx_touch_data *hxt = dev_id;
++
++    mutex_lock(&hxt->mutex);
++
++    if(hxt->ready) {
++        hx_touch_read_all_reports(hxt);
++    } else {
++        complete(&hxt->irq_done);
++        mutex_unlock(&hxt->mutex);
++        msleep(5);
++        return IRQ_HANDLED;
++    }
++
++    mutex_unlock(&hxt->mutex);
++
++    return IRQ_HANDLED;
++}
++
++static int hx_touch_misc_dev_open(struct inode *inode, struct file *filp)
++{
++    struct hx_touch_data *hxt = miscdev_to_hxt(filp->private_data);
++    int ret;
++
++    if(hxt->misc_dev_inuse)
++        return -EBUSY;
++
++    gpiod_direction_output(hxt->gpiod_reset, (0) ^ ip8_rst_inv);
++
++    ret = hxt->regu_hv ? regulator_enable(hxt->regu_hv) : 0;
++    if(ret)
++        return ret;
++    usleep_range(2000, 5000);
++    ret = hxt->regu_core ? regulator_enable(hxt->regu_core) : 0;
++    if(ret) {
++        if(hxt->regu_hv)
++            regulator_disable(hxt->regu_hv);
++        return ret;
++    }
++    usleep_range(2000, 5000);
++
++    gpiod_direction_output(hxt->gpiod_cs, 1);
++
++    ret = clk_prepare_enable(hxt->clk);
++    if(ret < 0)
++        return ret;
++
++    usleep_range(1000, 2000);
++    enable_irq(hxt->virq);
++
++    hxt->misc_dev_inuse = 1;
++    schedule_delayed_work(&hxt->ip8_poll, msecs_to_jiffies(8));
++    return 0;
++}
++
++static int hx_touch_misc_dev_release(struct inode *inode, struct file *filp)
++{
++    struct hx_touch_data *hxt = miscdev_to_hxt(filp->private_data);
++
++    hxt->misc_dev_inuse = 0;
++    cancel_delayed_work_sync(&hxt->ip8_poll);
++    disable_irq(hxt->virq);
++    gpiod_direction_output(hxt->gpiod_reset, (0) ^ ip8_rst_inv);
++    usleep_range(1000, 2000);
++    gpiod_direction_output(hxt->gpiod_cs, 0);
++
++    clk_disable_unprepare(hxt->clk);
++
++    usleep_range(1000, 2000);
++    if(hxt->regu_core)
++        regulator_disable(hxt->regu_core);
++    usleep_range(1000, 2000);
++    if(hxt->regu_hv)
++        regulator_disable(hxt->regu_hv);
++
++    hxt->rx_size = hxt->rx_rdptr = 0;
++    hxt->misc_dev_inuse = 0;
++    hxt->ready = 0;
++    return 0;
++}
++
++static ssize_t hx_touch_misc_dev_write(struct file *filp, const char __user *udata, size_t sz, loff_t *offp)
++{
++    struct hx_touch_data *hxt = miscdev_to_hxt(filp->private_data);
++    struct spi_transfer xfer = { 0 };
++    unsigned long retsz;
++    int ret;
++
++    mutex_lock(&hxt->mutex);
++    if(hxt->ready) {
++        mutex_unlock(&hxt->mutex);
++        return -EINVAL;
++    }
++
++    if(sz > MAX_DATA_CHUNK || sz + hxt->rx_size > MAX_DATA_CHUNK) {
++        mutex_unlock(&hxt->mutex);
++        return -ENOSPC;
++    }
++
++    retsz = copy_from_user(hxt->tx_data, udata, sz);
++    if(retsz) {
++        mutex_unlock(&hxt->mutex);
++        return -EFAULT;
++    }
++
++    xfer.tx_buf = hxt->tx_data;
++    xfer.rx_buf = hxt->rx_data + hxt->rx_size;
++    xfer.len = sz;
++    ret = spi_sync_transfer(hxt->spi, &xfer, 1);
++    if(ret < 0) {
++        dev_warn(&hxt->spi->dev, "spi_sync_transfer returned %d.\n", ret);
++        mutex_unlock(&hxt->mutex);
++        return ret;
++    }
++
++    hxt->rx_size += sz;
++    mutex_unlock(&hxt->mutex);
++    return sz;
++}
++
++static ssize_t hx_touch_misc_dev_read(struct file *filp, char __user *udata, size_t sz, loff_t *offp)
++{
++    struct hx_touch_data *hxt = miscdev_to_hxt(filp->private_data);
++    unsigned long ret;
++
++    mutex_lock(&hxt->mutex);
++    if(hxt->ready) {
++        mutex_unlock(&hxt->mutex);
++        return -EINVAL;
++    }
++
++    if(sz > hxt->rx_size - hxt->rx_rdptr)
++        sz = hxt->rx_size - hxt->rx_rdptr;
++    if(!sz) {
++        mutex_unlock(&hxt->mutex);
++        return 0;
++    }
++
++    ret = copy_to_user(udata, hxt->rx_data + hxt->rx_rdptr, sz);
++    if(ret) {
++        mutex_unlock(&hxt->mutex);
++        return -EFAULT;
++    }
++
++    hxt->rx_rdptr += sz;
++    if(hxt->rx_rdptr >= hxt->rx_size)
++        hxt->rx_size = hxt->rx_rdptr = 0;
++    mutex_unlock(&hxt->mutex);
++    return sz;
++}
++
++static long hx_touch_misc_dev_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
++{
++    struct hx_touch_data *hxt = miscdev_to_hxt(filp->private_data);
++    unsigned long timeout;
++
++    switch(cmd) {
++    case HXT_IOC_SET_CS:
++        if(hxt->ready)
++            return -EINVAL;
++        gpiod_direction_output(hxt->gpiod_cs, !arg);
++        return 0;
++    case HXT_IOC_RESET:
++        mutex_lock(&hxt->mutex);
++        hxt->ready = 0;
++        gpiod_direction_output(hxt->gpiod_cs, 1);
++        usleep_range(100, 500);
++        gpiod_direction_output(hxt->gpiod_reset, (0) ^ ip8_rst_inv);
++        usleep_range(1000, 2000);
++        gpiod_direction_output(hxt->gpiod_reset, (1) ^ ip8_rst_inv);
++        mutex_unlock(&hxt->mutex);
++        return 0;
++    case HXT_IOC_READY:
++        if(hxt->ready)
++            return -EINVAL;
++        gpiod_direction_output(hxt->gpiod_cs, 1);
++
++        mutex_lock(&hxt->mutex);
++        hxt->ready = 1;
++        hx_touch_arm(hxt);
++        hx_touch_read_all_reports(hxt);
++        mutex_unlock(&hxt->mutex);
++        return 0;
++    case HXT_IOC_SETUP_IRQ:
++        if(hxt->ready)
++            return -EINVAL;
++        reinit_completion(&hxt->irq_done);
++        return 0;
++    case HXT_IOC_WAIT_IRQ:
++        if(hxt->ready)
++            return -EINVAL;
++        timeout = msecs_to_jiffies(arg);
++        timeout = wait_for_completion_timeout(&hxt->irq_done, timeout);
++        return timeout ? 0 : -EAGAIN;
++    case HXT_IOC_METRICS:
++        mutex_lock(&hxt->mutex);
++        if(hxt->ready) {
++            mutex_unlock(&hxt->mutex);
++            return -EINVAL;
++        }
++        if(copy_from_user(&hxt->metrics, (void __user *)arg, sizeof(hxt->metrics))) {
++            mutex_unlock(&hxt->mutex);
++            return -EFAULT;
++        }
++        if(hxt->metrics.left == hxt->metrics.right) {
++            hxt->metrics.left = 0;
++            hxt->metrics.right = 10000;
++        }
++        if(hxt->metrics.top == hxt->metrics.bottom) {
++            hxt->metrics.top = 0;
++            hxt->metrics.bottom = 10000;
++        }
++        mutex_unlock(&hxt->mutex);
++        return 0;
++    }
++    return -ENOTTY;
++}
++
++static const struct file_operations hx_touch_misc_dev_fops = {
++    .owner = THIS_MODULE,
++    .open = hx_touch_misc_dev_open,
++    .release = hx_touch_misc_dev_release,
++    .read = hx_touch_misc_dev_read,
++    .write = hx_touch_misc_dev_write,
++    .unlocked_ioctl = hx_touch_misc_dev_ioctl,
++};
++
++static u8 ip8_z2_rx[32];
++
++static ssize_t ip8_z2_read(struct file *f, char __user *ub, size_t n, loff_t *off)
++{
++    char out[128];
++    int len = scnprintf(out, sizeof(out), "%*ph\n", 16, ip8_z2_rx);
++
++    return simple_read_from_buffer(ub, n, off, out, len);
++}
++
++static ssize_t ip8_z2_write(struct file *f, const char __user *ub, size_t n, loff_t *off)
++{
++    struct hx_touch_data *hxt = ip8_hxt;
++    char in[96], *p = in;
++    u8 cmd[16] = { 0 };
++    unsigned i = 0, v, csum = 0;
++    int ret;
++
++    if(!hxt || n >= sizeof(in))
++        return -EINVAL;
++    if(copy_from_user(in, ub, n))
++        return -EFAULT;
++    in[n] = 0;
++    while(i < 14 && sscanf(p, "%x", &v) == 1) {
++        cmd[i++] = v;
++        while(*p && *p != ' ')
++            p++;
++        while(*p == ' ')
++            p++;
++    }
++    for(i = 0; i < 14; i++)
++        csum += cmd[i];
++    cmd[14] = csum;
++    cmd[15] = csum >> 8;
++    mutex_lock(&hxt->mutex);
++    hx_g2_cs(hxt, 1);
++    ret = hx_g2_spi(hxt, cmd, ip8_z2_rx, 16);
++    hx_g2_cs(hxt, 0);
++    mutex_unlock(&hxt->mutex);
++    return ret ? ret : n;
++}
++
++static const struct file_operations ip8_z2_fops = {
++    .read = ip8_z2_read,
++    .write = ip8_z2_write,
++};
++
++static int hx_touch_spi_create_touch_input(struct hx_touch_data *hxt)
++{
++    struct input_dev *input;
++    int ret;
++
++    input = devm_input_allocate_device(&hxt->spi->dev);
++    if(!input)
++        return -ENOMEM;
++
++    hxt->input_dev = input;
++
++    input_set_abs_params(input, ABS_MT_POSITION_X, 0, 4096, 0, 0);
++    input_abs_set_res(input, ABS_MT_POSITION_X, 1);
++    input_set_abs_params(input, ABS_MT_POSITION_Y, 0, 4096, 0, 0);
++    input_abs_set_res(input, ABS_MT_POSITION_Y, 1);
++    input_set_abs_params(input, ABS_MT_WIDTH_MAJOR, 0, 65535, 0, 0);
++    input_set_abs_params(input, ABS_MT_WIDTH_MINOR, 0, 65535, 0, 0);
++    input_set_abs_params(input, ABS_MT_ORIENTATION, -32768, 32767, 0, 0);
++    input_set_abs_params(input, ABS_MT_TOUCH_MAJOR, 0, 65535, 0, 0);
++    input_set_abs_params(input, ABS_MT_TOUCH_MINOR, 0, 65535, 0, 0);
++    input_mt_init_slots(input, 10, INPUT_MT_DIRECT | INPUT_MT_DROP_UNUSED);
++
++    input->name = "iPhone8 TouchScreen";
++    input->phys = "input/ts";
++    input->id.bustype = BUS_SPI;
++    input->id.vendor = 0x05ac;
++    input->id.product = 0x0001;
++    input->id.version = 0x0000;
++
++    ret = input_register_device(input);
++    if(ret) {
++        dev_err(&hxt->spi->dev, "failed to register input device: %d.", ret);
++        return ret;
++    }
++
++    return 0;
++}
++
++static const struct file_operations ip8_mmio_fops;
++
++static int hx_touch_spi_probe(struct spi_device *spi)
++{
++    struct hx_touch_data *hxt;
++    struct miscdevice *misc_dev;
++    int ret;
++
++    spi->bits_per_word = 8;
++    spi->mode = SPI_MODE_0;
++    ret = spi_setup(spi);
++    if(ret)
++        return ret;
++
++    hxt = devm_kzalloc(&spi->dev, sizeof(*hxt), GFP_KERNEL);
++    if(!hxt)
++        return -ENOMEM;
++
++    mutex_init(&hxt->mutex);
++    init_completion(&hxt->irq_done);
++    INIT_DELAYED_WORK(&hxt->ip8_poll, hx_touch_ip8_poll);
++
++    hxt->spi = spi;
++    spi_set_drvdata(spi, hxt);
++
++    hxt->regu_hv = devm_regulator_get_optional(&spi->dev, "hv");
++    if(IS_ERR(hxt->regu_hv)) {
++        if(PTR_ERR(hxt->regu_hv) == -EPROBE_DEFER)
++            return PTR_ERR(hxt->regu_hv);
++        dev_warn(&spi->dev, "touch panel may not function, missing 'hv-supply': %ld.", PTR_ERR(hxt->regu_hv));
++        hxt->regu_hv = NULL;
++    }
++
++    hxt->regu_core = devm_regulator_get_optional(&spi->dev, "core");
++    if(IS_ERR(hxt->regu_core)) {
++        if(PTR_ERR(hxt->regu_core) == -EPROBE_DEFER)
++            return PTR_ERR(hxt->regu_core);
++        dev_warn(&spi->dev, "touch panel may not function, missing 'core-supply': %ld.", PTR_ERR(hxt->regu_core));
++        hxt->regu_core = NULL;
++    }
++
++    hxt->gpiod_reset = devm_gpiod_get_index(&spi->dev, "reset", 0, 0);
++    if(IS_ERR(hxt->gpiod_reset)) {
++        if(PTR_ERR(hxt->gpiod_reset) != -EPROBE_DEFER)
++            dev_err(&spi->dev, "failed to get 'reset-gpios': %ld\n", PTR_ERR(hxt->gpiod_reset));
++        return PTR_ERR(hxt->gpiod_reset);
++    }
++
++    hxt->gpiod_cs = devm_gpiod_get_index(&spi->dev, "cs", 0, 0);
++    if(IS_ERR(hxt->gpiod_cs)) {
++        if(PTR_ERR(hxt->gpiod_cs) != -EPROBE_DEFER)
++            dev_err(&spi->dev, "failed to get 'cs-gpios': %ld\n", PTR_ERR(hxt->gpiod_cs));
++        return PTR_ERR(hxt->gpiod_cs);
++    }
++
++    hxt->gpiod_irq = devm_gpiod_get_index(&spi->dev, "irq", 0, 0);
++    if(IS_ERR(hxt->gpiod_irq)) {
++        if(PTR_ERR(hxt->gpiod_irq) != -EPROBE_DEFER)
++            dev_err(&spi->dev, "failed to get 'irq-gpios': %ld\n", PTR_ERR(hxt->gpiod_irq));
++        return PTR_ERR(hxt->gpiod_irq);
++    }
++
++    hxt->clk = devm_clk_get_optional(&spi->dev, NULL);
++    if(IS_ERR(hxt->clk))
++        return PTR_ERR(hxt->clk);
++
++    hxt->virq = gpiod_to_irq(hxt->gpiod_irq);
++    if(hxt->virq < 0) {
++        dev_err(&spi->dev, "IRQ GPIO is not usable as an IRQ: %d.\n", hxt->virq);
++        return hxt->virq;
++    }
++
++    if(of_property_read_u32_index(spi->dev.of_node, "generation", 0, &hxt->generation))
++        hxt->generation = 2;
++
++    hxt->metrics.left = 0;
++    hxt->metrics.right = 10000;
++    hxt->metrics.top = 0;
++    hxt->metrics.bottom = 10000;
++
++    gpiod_direction_output(hxt->gpiod_reset, (0) ^ ip8_rst_inv);
++    gpiod_direction_output(hxt->gpiod_cs, 0);
++
++    ret = hx_touch_spi_create_touch_input(hxt);
++    if(ret)
++        return ret;
++
++    ret = devm_request_threaded_irq(&spi->dev, hxt->virq, NULL, hx_touch_irq_handler, IRQF_TRIGGER_LOW | IRQF_ONESHOT, "hx-touch", hxt);
++    if(ret)
++        return ret;
++    disable_irq(hxt->virq);
++
++    debugfs_create_file("ip8_mmio", 0600, NULL, NULL, &ip8_mmio_fops);
++    device_create_file(&spi->dev, &dev_attr_ip8_stats);
++    device_create_file(&spi->dev, &dev_attr_ip8_last);
++    device_create_file(&spi->dev, &dev_attr_ip8_frames);
++    debugfs_create_file("ip8_rep", 0600, NULL, NULL, &ip8_rep_fops);
++    device_create_file(&spi->dev, &dev_attr_ip8_contacts);
++    INIT_WORK(&hxt->ip8_sw, ip8_sample_work);
++    device_create_file(&spi->dev, &dev_attr_ip8_irqsample);
++    memset(ip8_a5, 0xA5, sizeof(ip8_a5));
++    ip8_hxt = hxt;
++    debugfs_create_file("ip8_z2", 0600, NULL, NULL, &ip8_z2_fops);
++
++    misc_dev = &hxt->misc_dev;
++    misc_dev->minor = MISC_DYNAMIC_MINOR;
++    misc_dev->name = "hx-touch";
++    misc_dev->fops = &hx_touch_misc_dev_fops;
++    ret = misc_register(misc_dev);
++    if(ret) {
++        dev_err(&spi->dev, "failed to register control device: %d.\n", ret);
++        return ret;
++    }
++
++    return 0;
++}
++
++static u64 ip8_mmio_addr;
++
++static ssize_t ip8_mmio_read(struct file *f, char __user *ub, size_t n, loff_t *off)
++{
++	char out[64];
++	void __iomem *va;
++	u32 v;
++	int len;
++
++	if (*off)
++		return 0;
++	if (!ip8_mmio_addr || (ip8_mmio_addr & 3))
++		return -EINVAL;
++	va = ioremap_np(ip8_mmio_addr, 4);
++	if (!va)
++		return -ENOMEM;
++	v = readl(va);
++	iounmap(va);
++	len = scnprintf(out, sizeof(out), "%llx=%08x\n", ip8_mmio_addr, v);
++	return simple_read_from_buffer(ub, n, off, out, len);
++}
++
++static ssize_t ip8_mmio_write(struct file *f, const char __user *ub, size_t n, loff_t *off)
++{
++	char in[64];
++	u64 a;
++	u32 v;
++	void __iomem *va;
++	int cnt;
++
++	if (n >= sizeof(in))
++		return -EINVAL;
++	if (copy_from_user(in, ub, n))
++		return -EFAULT;
++	in[n] = 0;
++	cnt = sscanf(in, "%llx %x", &a, &v);
++	if (cnt < 1 || (a & 3))
++		return -EINVAL;
++	if (a < 0x200000000ULL || a >= 0x300000000ULL)
++		return -EINVAL;
++	ip8_mmio_addr = a;
++	if (cnt == 2) {
++		va = ioremap_np(a, 4);
++		if (!va)
++			return -ENOMEM;
++		writel(v, va);
++		iounmap(va);
++		pr_info("ip8: mmio write %llx=%08x\n", a, v);
++	}
++	return n;
++}
++
++static const struct file_operations ip8_mmio_fops = {
++	.read = ip8_mmio_read,
++	.write = ip8_mmio_write,
++};
++
++static const struct of_device_id hx_touch_of_match[] = {
++    { .compatible = "hx,touch" },
++    { .compatible = "apple,t8015-multitouch" },
++    { },
++};
++
++static struct spi_driver hx_touch_spi_driver = {
++    .driver = {
++        .name = "hx-touch",
++        .of_match_table = of_match_ptr(hx_touch_of_match),
++    },
++    .probe = hx_touch_spi_probe,
++};
++
++module_spi_driver(hx_touch_spi_driver);
++
++MODULE_DESCRIPTION("Hx multi-touch driver");
++MODULE_AUTHOR("Corellium LLC");
++MODULE_LICENSE("GPL v2");
+diff --git a/drivers/iommu/apple-dart.c b/drivers/iommu/apple-dart.c
+index e765cda7f..01b3e6e76 100644
+--- a/drivers/iommu/apple-dart.c
++++ b/drivers/iommu/apple-dart.c
+@@ -1965,7 +1965,18 @@ static int apple_dart_s5l8960x_parse_config(struct apple_dart *dart)
+ 	return 0;
+ }
+ 
++extern unsigned int ip8_gate;
++static int apple_dart_probe_real(struct platform_device *pdev);
+ static int apple_dart_probe(struct platform_device *pdev)
++{
++	if ((of_device_is_compatible(pdev->dev.of_node, "apple,t8015-dart")) && !(ip8_gate & (1u << 0))) {
++		dev_info(&pdev->dev, "ip8: gated (bit 0)\n");
++		return -ENODEV;
++	}
++	return apple_dart_probe_real(pdev);
++}
++
++static int apple_dart_probe_real(struct platform_device *pdev)
+ {
+ 	int ret;
+ 	u32 dart_params[4];
+diff --git a/drivers/mfd/macsmc.c b/drivers/mfd/macsmc.c
+index d96593240..b9ab4fa1c 100644
+--- a/drivers/mfd/macsmc.c
++++ b/drivers/mfd/macsmc.c
+@@ -20,6 +20,10 @@
+ #include <linux/platform_device.h>
+ #include <linux/soc/apple/rtkit.h>
+ #include <linux/unaligned.h>
++#include <linux/debugfs.h>
++#include <linux/hex.h>
++#include <linux/kernel.h>
++#include <linux/uaccess.h>
+ 
+ #define SMC_APP_ENDPOINT		0
+ 
+@@ -419,6 +423,76 @@ static void apple_smc_disable_notifications(void *data)
+ 	apple_smc_write_flag(smc, SMC_KEY(NTAP), false);
+ }
+ 
++static struct apple_smc *ip8_smc;
++static smc_key ip8_key;
++
++static ssize_t ip8_smc_read(struct file *f, char __user *ub, size_t n, loff_t *off)
++{
++	struct apple_smc_key_info info;
++	u8 val[32];
++	char out[160];
++	int ret, i, len;
++
++	if (*off)
++		return 0;
++	ret = apple_smc_get_key_info(ip8_smc, ip8_key, &info);
++	if (ret) {
++		len = scnprintf(out, sizeof(out), "%c%c%c%c info err %d\n",
++				(char)(ip8_key >> 24), (char)(ip8_key >> 16), (char)(ip8_key >> 8), (char)ip8_key, ret);
++	} else {
++		int sz = min_t(int, info.size, sizeof(val));
++
++		len = scnprintf(out, sizeof(out), "%c%c%c%c size=%d type=%c%c%c%c flags=%02x val=",
++				(char)(ip8_key >> 24), (char)(ip8_key >> 16), (char)(ip8_key >> 8), (char)ip8_key,
++				info.size, (char)(info.type_code >> 24), (char)(info.type_code >> 16),
++				(char)(info.type_code >> 8), (char)info.type_code, info.flags);
++		ret = apple_smc_read(ip8_smc, ip8_key, val, sz);
++		if (ret < 0)
++			len += scnprintf(out + len, sizeof(out) - len, "err %d", ret);
++		else
++			for (i = 0; i < sz; i++)
++				len += scnprintf(out + len, sizeof(out) - len, "%02x", val[i]);
++		len += scnprintf(out + len, sizeof(out) - len, "\n");
++	}
++	return simple_read_from_buffer(ub, n, off, out, len);
++}
++
++static ssize_t ip8_smc_write(struct file *f, const char __user *ub, size_t n, loff_t *off)
++{
++	char in[80];
++	u8 val[32];
++	int nb = 0, ret;
++	char *p;
++
++	if (n >= sizeof(in) || n < 4)
++		return -EINVAL;
++	if (copy_from_user(in, ub, n))
++		return -EFAULT;
++	in[n] = 0;
++	ip8_key = ((u32)in[0] << 24) | ((u32)in[1] << 16) | ((u32)in[2] << 8) | (u32)in[3];
++	p = in + 4;
++	while (*p == ' ')
++		p++;
++	while (p[0] && p[1] && p[0] != '\n' && nb < (int)sizeof(val)) {
++		if (hex2bin(&val[nb], p, 1))
++			return -EINVAL;
++		nb++;
++		p += 2;
++	}
++	if (nb) {
++		ret = apple_smc_write(ip8_smc, ip8_key, val, nb);
++		pr_info("ip8: smc write %s (%d bytes) -> %d\n", in, nb, ret);
++		if (ret)
++			return ret;
++	}
++	return n;
++}
++
++static const struct file_operations ip8_smc_fops = {
++	.read = ip8_smc_read,
++	.write = ip8_smc_write,
++};
++
+ static int apple_smc_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+@@ -519,6 +593,9 @@ static int apple_smc_probe(struct platform_device *pdev)
+ 	if (ret)
+ 		return dev_err_probe(smc->dev, ret, "Failed to register sub-devices");
+ 
++	ip8_smc = smc;
++	debugfs_create_file("ip8_smc", 0600, NULL, NULL, &ip8_smc_fops);
++
+ 
+ 	return 0;
+ }
+diff --git a/drivers/pci/controller/pcie-apple-h9p.c b/drivers/pci/controller/pcie-apple-h9p.c
+index ab8132c18..b05df5158 100644
+--- a/drivers/pci/controller/pcie-apple-h9p.c
++++ b/drivers/pci/controller/pcie-apple-h9p.c
+@@ -4506,7 +4506,18 @@ static void apple_h9p_pcie_pwrctrl_cleanup(void *data)
+ 	pci_pwrctrl_destroy_devices(pcie->dev);
+ }
+ 
++extern unsigned int ip8_gate;
++static int apple_h9p_pcie_probe_real(struct platform_device *pdev);
+ static int apple_h9p_pcie_probe(struct platform_device *pdev)
++{
++	if ((of_device_is_compatible(pdev->dev.of_node, "apple,t8015-pcie")) && !(ip8_gate & (1u << 3))) {
++		dev_info(&pdev->dev, "ip8: gated (bit 3)\n");
++		return -ENODEV;
++	}
++	return apple_h9p_pcie_probe_real(pdev);
++}
++
++static int apple_h9p_pcie_probe_real(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct pci_host_bridge *bridge;
+diff --git a/drivers/pci/pwrctrl/pci-pwrctrl-apple-wifi.c b/drivers/pci/pwrctrl/pci-pwrctrl-apple-wifi.c
+index 4a37cb89f..febc6b069 100644
+--- a/drivers/pci/pwrctrl/pci-pwrctrl-apple-wifi.c
++++ b/drivers/pci/pwrctrl/pci-pwrctrl-apple-wifi.c
+@@ -173,7 +173,18 @@ static int apple_wifi_link_uart_provider(struct device *dev)
+ 	return ret;
+ }
+ 
++extern unsigned int ip8_gate;
++static int apple_wifi_pwrctrl_probe_real(struct platform_device *pdev);
+ static int apple_wifi_pwrctrl_probe(struct platform_device *pdev)
++{
++	if ((1) && !(ip8_gate & (1u << 2))) {
++		dev_info(&pdev->dev, "ip8: gated (bit 2)\n");
++		return -ENODEV;
++	}
++	return apple_wifi_pwrctrl_probe_real(pdev);
++}
++
++static int apple_wifi_pwrctrl_probe_real(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct apple_wifi_pwrctrl *wifi;
+diff --git a/drivers/pinctrl/pinctrl-apple-gpio.c b/drivers/pinctrl/pinctrl-apple-gpio.c
+index 5a3123504..d82e28a45 100644
+--- a/drivers/pinctrl/pinctrl-apple-gpio.c
++++ b/drivers/pinctrl/pinctrl-apple-gpio.c
+@@ -18,6 +18,7 @@
+ #include <linux/interrupt.h>
+ #include <linux/irq.h>
+ #include <linux/module.h>
++#include <linux/seq_file.h>
+ #include <linux/of.h>
+ #include <linux/of_irq.h>
+ #include <linux/platform_device.h>
+@@ -171,7 +172,15 @@ static int apple_gpio_dt_node_to_map(struct pinctrl_dev *pctldev,
+ 	return ret;
+ }
+ 
++static void ip8_pin_dbg(struct pinctrl_dev *pctldev, struct seq_file *s, unsigned int offset)
++{
++	struct apple_gpio_pinctrl *pctl = pinctrl_dev_get_drvdata(pctldev);
++
++	seq_printf(s, " reg=%08x", apple_gpio_get_reg(pctl, offset));
++}
++
+ static const struct pinctrl_ops apple_gpio_pinctrl_ops = {
++	.pin_dbg_show = ip8_pin_dbg,
+ 	.get_groups_count = pinctrl_generic_get_group_count,
+ 	.get_group_name = pinctrl_generic_get_group_name,
+ 	.get_group_pins = pinctrl_generic_get_group_pins,
+diff --git a/drivers/soc/apple/apple-sio-core.c b/drivers/soc/apple/apple-sio-core.c
+index 60b194ba6..4738cd565 100644
+--- a/drivers/soc/apple/apple-sio-core.c
++++ b/drivers/soc/apple/apple-sio-core.c
+@@ -55,6 +55,7 @@ struct apple_sio_regs {
+ 	bool tx_no_enable;
+ 	/* A7: the boot loader leaves a remap on; turn it off before replacing it */
+ 	bool remap_off_first;
++	bool v4;
+ };
+ 
+ #define APPLE_SIO_CPU_RUN		BIT(4)
+@@ -88,6 +89,30 @@ static const struct apple_sio_regs apple_sio_regs_v2 = {
+ 	.legacy_status = true,
+ };
+ 
++static const struct apple_sio_regs apple_sio_regs_v4 = {
++	.remap_ap_lo = 0x08,
++	.remap_ap_hi = 0x10,
++	.remap_iop_lo = 0x18,
++	.remap_iop_hi = 0x20,
++	.remap_size_lo = 0x28,
++	.remap_size_hi = 0x30,
++	.remap_enable = 0x38,
++	.cpu_control = 0x44,
++	.time_lo = 0x10030,
++	.time_hi = 0x10038,
++	.mbox = 0x8000,
++	.v4 = true,
++};
++
++#define APPLE_SIO_V4_TX_CONTROL		0x108
++#define APPLE_SIO_V4_RX_CONTROL		0x10c
++#define APPLE_SIO_V4_TX0		0x800
++#define APPLE_SIO_V4_TX1		0x808
++#define APPLE_SIO_V4_RX0		0x830
++#define APPLE_SIO_V4_RX1		0x838
++#define APPLE_SIO_V4_FULL		BIT(16)
++#define APPLE_SIO_V4_EMPTY		BIT(17)
++
+ static const struct apple_sio_regs apple_sio_regs_v1 = {
+ 	.remap_ap_lo = 0x08,
+ 	.remap_ap_hi = 0x0c,
+@@ -218,6 +243,9 @@ struct apple_sio {
+ 	unsigned int num_setup;
+ 	unsigned int setup_index;
+ 	unsigned int irq_count;
++	u64 ip8_log[256][2];
++	unsigned int ip8_li;
++	spinlock_t ip8_log_lock;
+ 	unsigned int unmatched_count;
+ 	u32 last_irq_legacy;
+ 	u32 last_irq;
+@@ -358,6 +386,8 @@ static bool apple_sio_can_read(u32 status)
+ 
+ static bool apple_sio_can_write(struct apple_sio *sio, u32 status)
+ {
++	if (sio->regs->v4)
++		return !(status & APPLE_SIO_V4_FULL);
+ 	return (sio->regs->tx_no_enable || (status & APPLE_SIO_MBOX_ENABLE)) &&
+ 	       !(status & APPLE_SIO_MBOX_ERROR) &&
+ 	       (status & APPLE_SIO_MBOX_EMPTY);
+@@ -372,8 +402,36 @@ static bool apple_sio_is_ready(u64 message)
+ 			APPLE_SIO_READY_PARAMETER;
+ }
+ 
++static void ip8_sio_log(struct apple_sio *sio, int dir, u64 message)
++{
++	unsigned long flags;
++	unsigned int i;
++
++	spin_lock_irqsave(&sio->ip8_log_lock, flags);
++	i = sio->ip8_li++ & 255;
++	sio->ip8_log[i][0] = (ktime_to_us(ktime_get()) << 1) | (dir & 1);
++	sio->ip8_log[i][1] = message;
++	spin_unlock_irqrestore(&sio->ip8_log_lock, flags);
++}
++
++static ssize_t ip8_msglog_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct apple_sio *sio = dev_get_drvdata(dev);
++	unsigned int i, n = 0, start = sio->ip8_li > 256 ? sio->ip8_li - 256 : 0;
++
++	for (i = start; i < sio->ip8_li && n < PAGE_SIZE - 48; i++) {
++		u64 t = sio->ip8_log[i & 255][0];
++
++		n += sysfs_emit_at(buf, n, "%llu %s %016llx\n", t >> 1, (t & 1) ? "RX" : "TX",
++				   sio->ip8_log[i & 255][1]);
++	}
++	return n;
++}
++static DEVICE_ATTR_RO(ip8_msglog);
++
+ static void apple_sio_dispatch(struct apple_sio *sio, u64 message)
+ {
++	ip8_sio_log(sio, 1, message);
+ 	struct apple_sio_async *request = NULL;
+ 	apple_sio_notify_t notify = NULL;
+ 	void *notify_data = NULL;
+@@ -441,6 +499,20 @@ static irqreturn_t apple_sio_irq(int irq, void *data)
+ 	u32 status;
+ 
+ 	sio->irq_count++;
++	if (sio->regs->v4) {
++		while (count < APPLE_SIO_RX_DRAIN_LIMIT) {
++			status = readl_relaxed(sio->mbox + APPLE_SIO_V4_RX_CONTROL);
++			sio->last_rx_status = status;
++			if (status & APPLE_SIO_V4_EMPTY)
++				break;
++			sio->last_rx_message =
++				readq_relaxed(sio->mbox + APPLE_SIO_V4_RX0);
++			readq_relaxed(sio->mbox + APPLE_SIO_V4_RX1);
++			apple_sio_dispatch(sio, sio->last_rx_message);
++			count++;
++		}
++		return IRQ_HANDLED;
++	}
+ 	if (sio->regs->legacy_status)
+ 		sio->last_irq_legacy =
+ 			readl_relaxed(sio->base + APPLE_SIO_IRQ_STATUS_LEGACY);
+@@ -475,7 +547,7 @@ static int apple_sio_send(struct apple_sio *sio, u64 message)
+ 		goto out_unlock;
+ 	}
+ 
+-	ret = readl_poll_timeout(sio->mbox + APPLE_SIO_TX_STATUS, status,
++	ret = readl_poll_timeout(sio->mbox + (sio->regs->v4 ? APPLE_SIO_V4_TX_CONTROL : APPLE_SIO_TX_STATUS), status,
+ 				 apple_sio_can_write(sio, status), 10,
+ 				 APPLE_SIO_TX_TIMEOUT_US);
+ 	if (ret)
+@@ -487,15 +559,21 @@ static int apple_sio_send(struct apple_sio *sio, u64 message)
+ 		goto out_hw_unlock;
+ 	}
+ 
+-	status = readl_relaxed(sio->mbox + APPLE_SIO_TX_STATUS);
++	status = readl_relaxed(sio->mbox + (sio->regs->v4 ? APPLE_SIO_V4_TX_CONTROL : APPLE_SIO_TX_STATUS));
+ 	if (!apple_sio_can_write(sio, status)) {
+ 		ret = -EBUSY;
+ 		goto out_hw_unlock;
+ 	}
+ 
+ 	dma_wmb();
++	ip8_sio_log(sio, 0, message);
+ 	sio->last_tx_message = message;
+-	writeq_relaxed(message, sio->mbox + APPLE_SIO_TX_MESSAGE);
++	if (sio->regs->v4) {
++		writeq_relaxed(message, sio->mbox + APPLE_SIO_V4_TX0);
++		writeq_relaxed(0, sio->mbox + APPLE_SIO_V4_TX1);
++	} else {
++		writeq_relaxed(message, sio->mbox + APPLE_SIO_TX_MESSAGE);
++	}
+ 
+ out_hw_unlock:
+ 	spin_unlock_irqrestore(&sio->tx_hw_lock, flags);
+@@ -516,7 +594,7 @@ static int apple_sio_send_atomic(struct apple_sio *sio, u64 message)
+ 		goto out_unlock;
+ 	}
+ 
+-	status = readl_relaxed(sio->mbox + APPLE_SIO_TX_STATUS);
++	status = readl_relaxed(sio->mbox + (sio->regs->v4 ? APPLE_SIO_V4_TX_CONTROL : APPLE_SIO_TX_STATUS));
+ 	sio->last_tx_status = status;
+ 	if (!apple_sio_can_write(sio, status)) {
+ 		ret = -EBUSY;
+@@ -524,8 +602,14 @@ static int apple_sio_send_atomic(struct apple_sio *sio, u64 message)
+ 	}
+ 
+ 	dma_wmb();
++	ip8_sio_log(sio, 0, message);
+ 	sio->last_tx_message = message;
+-	writeq_relaxed(message, sio->mbox + APPLE_SIO_TX_MESSAGE);
++	if (sio->regs->v4) {
++		writeq_relaxed(message, sio->mbox + APPLE_SIO_V4_TX0);
++		writeq_relaxed(0, sio->mbox + APPLE_SIO_V4_TX1);
++	} else {
++		writeq_relaxed(message, sio->mbox + APPLE_SIO_TX_MESSAGE);
++	}
+ 
+ out_unlock:
+ 	spin_unlock_irqrestore(&sio->tx_hw_lock, flags);
+@@ -940,6 +1024,8 @@ static int apple_sio_start(struct apple_sio *sio, const char *firmware_name)
+ 	writel(1, sio->base + sio->regs->remap_enable);
+ 
+ 	/* Mask everything, then unmask inbox-empty and outbox-not-empty. */
++	if (sio->regs->v4)
++		goto time_sync;
+ 	writel(0x1111, sio->mbox + APPLE_SIO_MASK_SET);
+ 	if (sio->regs->mirror)
+ 		writel(0x1111, sio->base + APPLE_SIO_MASK_SET_MIRROR);
+@@ -958,6 +1044,7 @@ static int apple_sio_start(struct apple_sio *sio, const char *firmware_name)
+ 		       sio->mbox + APPLE_SIO_TX_STATUS);
+ 	}
+ 
++time_sync:
+ 	control = readl(sio->base + APPLE_SIO_TIME_CONTROL);
+ 	writel(control & ~BIT(1), sio->base + APPLE_SIO_TIME_CONTROL);
+ 	counter = arch_timer_read_counter();
+@@ -1031,7 +1118,18 @@ static int apple_sio_alloc_shared_regions(struct apple_sio *sio)
+ 				      APPLE_SIO_DESC1_SIZE);
+ }
+ 
++extern unsigned int ip8_gate;
++static int apple_sio_probe_real(struct platform_device *pdev);
+ static int apple_sio_probe(struct platform_device *pdev)
++{
++	if ((1) && !(ip8_gate & (1u << 5))) {
++		dev_info(&pdev->dev, "ip8: gated (bit 5)\n");
++		return -ENODEV;
++	}
++	return apple_sio_probe_real(pdev);
++}
++
++static int apple_sio_probe_real(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct apple_sio_dma_pdata dma_pdata = {};
+@@ -1056,10 +1154,12 @@ static int apple_sio_probe(struct platform_device *pdev)
+ 	sio->setup_status = -EINPROGRESS;
+ 	mutex_init(&sio->tx_lock);
+ 	spin_lock_init(&sio->tx_hw_lock);
++	spin_lock_init(&sio->ip8_log_lock);
+ 	spin_lock_init(&sio->tag_lock);
+ 	xa_init_flags(&sio->pending, XA_FLAGS_LOCK_IRQ);
+ 	spin_lock_init(&sio->desc0_lock);
+ 	platform_set_drvdata(pdev, sio);
++	device_create_file(&pdev->dev, &dev_attr_ip8_msglog);
+ 
+ 	ret = devm_pm_runtime_enable(dev);
+ 	if (ret)
+@@ -1270,12 +1370,23 @@ static const struct apple_sio_hw apple_sio_t8011_hw = {
+ 	.num_dma_ranges = ARRAY_SIZE(apple_sio_t8011_dma_ranges),
+ };
+ 
++static const struct apple_sio_dma_range apple_sio_t8015_dma_ranges[] = {
++	{ 0x30, 0x33 },
++};
++
++static const struct apple_sio_hw apple_sio_t8015_hw = {
++	.regs = &apple_sio_regs_v4,
++	.dma_ranges = apple_sio_t8015_dma_ranges,
++	.num_dma_ranges = ARRAY_SIZE(apple_sio_t8015_dma_ranges),
++};
++
+ static const struct of_device_id apple_sio_of_match[] = {
+ 	{ .compatible = "apple,s5l8960x-sio", .data = &apple_sio_s5l8960x_hw },
+ 	{ .compatible = "apple,t7000-sio", .data = &apple_sio_t7000_hw },
+ 	{ .compatible = "apple,s8000-sio", .data = &apple_sio_s8000_hw },
+ 	{ .compatible = "apple,t8010-sio", .data = &apple_sio_t8010_hw },
+ 	{ .compatible = "apple,t8011-sio", .data = &apple_sio_t8011_hw },
++	{ .compatible = "apple,t8015-sio", .data = &apple_sio_t8015_hw },
+ 	{}
+ };
+ MODULE_DEVICE_TABLE(of, apple_sio_of_match);
+@@ -1297,5 +1408,6 @@ MODULE_FIRMWARE("apple/t7000-smartio.bin");
+ MODULE_FIRMWARE("apple/s8000-smartio.bin");
+ MODULE_FIRMWARE("apple/t8010-smartio.bin");
+ MODULE_FIRMWARE("apple/t8011-smartio.bin");
++MODULE_FIRMWARE("apple/t8015-smartio.bin");
+ MODULE_DESCRIPTION("Apple S5L8960X/T7000/S8000/T8010/T8011 SmartIO coprocessor driver");
+ MODULE_LICENSE("Dual MIT/GPL");
+diff --git a/drivers/spi/Kconfig b/drivers/spi/Kconfig
+index a0f37e2df..d3a390f50 100644
+--- a/drivers/spi/Kconfig
++++ b/drivers/spi/Kconfig
+@@ -118,6 +118,10 @@ config SPI_AMLOGIC_SPISG
+ 	  communication controller), which is available on platforms such as
+ 	  Amlogic A4 SoCs.
+ 
++config SPI_HX
++	tristate "Apple A7-A11 legacy SPI controller"
++	depends on ARCH_APPLE || COMPILE_TEST
++
+ config SPI_APPLE
+ 	tristate "Apple SoC SPI Controller platform driver"
+ 	depends on ARCH_APPLE || COMPILE_TEST
+diff --git a/drivers/spi/Makefile b/drivers/spi/Makefile
+index a18814fbd..9b0c83ca5 100644
+--- a/drivers/spi/Makefile
++++ b/drivers/spi/Makefile
+@@ -181,3 +181,4 @@ obj-$(CONFIG_SPI_SLAVE_SYSTEM_CONTROL)	+= spi-slave-system-control.o
+ # SPI offload triggers
+ obj-$(CONFIG_SPI_OFFLOAD_TRIGGER_PWM)	+= spi-offload-trigger-pwm.o
+ obj-$(CONFIG_SPI_OFFLOAD_TRIGGER_ADI_UTIL_SD) += spi-offload-trigger-adi-util-sigma-delta.o
++obj-$(CONFIG_SPI_HX)		+= spi-hx.o
+diff --git a/drivers/spi/spi-hx.c b/drivers/spi/spi-hx.c
+new file mode 100644
+index 000000000..69aa5c88f
+--- /dev/null
++++ b/drivers/spi/spi-hx.c
+@@ -0,0 +1,368 @@
++/*
++ * SPI controller driver for Hx SoCs
++ *
++ * Copyright (C) 2020 Corellium LLC
++ *
++ * Based on spi-mt7621.c:
++ *   Copyright (C) 2011 Sergiy <piratfm@gmail.com>
++ *   Copyright (C) 2011-2013 Gabor Juhos <juhosg@openwrt.org>
++ *   Copyright (C) 2014-2015 Felix Fietkau <nbd@nbd.name>
++ *   Copyright (C) 2007-2008 Marvell Ltd.
++ */
++
++#include <linux/clk.h>
++#include <linux/delay.h>
++#include <linux/io.h>
++#include <linux/interrupt.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/of_address.h>
++#include <linux/reset.h>
++#include <linux/spi/spi.h>
++#include <linux/gpio/consumer.h>
++
++#define REG_CLKCFG                      0x00
++#define  REG_CLKCFG_ENABLE              0xD
++#define REG_CONFIG                      0x04
++#define  REG_CONFIG_AUTOTX              (1 << 0)
++#define  REG_CONFIG_PIOEN               (1 << 5)
++#define  REG_CONFIG_SIOEN               (1 << 6)
++#define  REG_CONFIG_IE_RXRDY            (1 << 7)
++#define  REG_CONFIG_IE_TXEMPTY          (1 << 8)
++#define  REG_CONFIG_16BIT               (1 << 15)
++#define  REG_CONFIG_32BIT               (1 << 16)
++#define  REG_CONFIG_IE_COMPL            (1 << 21)
++#define  REG_CONFIG_SET                 (0x0010401E)
++#define REG_STATUS                      0x08
++#define  REG_STATUS_RXRDY               (1 << 0)
++#define  REG_STATUS_TXEMPTY             (1 << 1)
++#define  REG_STATUS_TXFIFO_MASK         (31 << 6)
++#define   REG_STATUS_TXFIFO_SHIFT       6
++#define  REG_STATUS_RXFIFO_MASK         (31 << 11)
++#define   REG_STATUS_RXFIFO_SHIFT       11
++#define  REG_STATUS_COMPL               (1 << 22)
++#define REG_PIN                         0x0C
++#define  REG_PIN_CS                     (1 << 1)
++#define REG_TXDATA                      0x10
++#define REG_RXDATA                      0x20
++#define REG_CLKDIV                      0x30
++#define  REG_CLKDIV_MAX                 2047
++#define REG_RXCNT                       0x34
++#define REG_CLKIDLE                     0x38
++#define REG_TXCNT                       0x4C
++
++#define SPI_FIFO                        16
++#define TIMEOUT_MS                      1000
++
++struct hx_spi {
++    struct spi_controller *master;
++    void __iomem *base;
++    unsigned int clkfreq;
++    unsigned int speed;
++    struct clk *clk;
++    struct gpio_descs *csgpio;
++
++    spinlock_t lock;
++    const unsigned char *tx_buf;
++    unsigned char *rx_buf;
++    unsigned int tx_compl, rx_compl, len;
++    struct completion done;
++};
++
++static inline struct hx_spi *spidev_to_hx_spi(struct spi_device *spi)
++{
++    return spi_controller_get_devdata(spi->controller);
++}
++
++static void hx_spi_continue_tx(struct hx_spi *spi, unsigned status)
++{
++    unsigned maxtx = SPI_FIFO - ((status & REG_STATUS_TXFIFO_MASK) >> REG_STATUS_TXFIFO_SHIFT);
++    unsigned data;
++
++    while(spi->tx_compl < spi->len && maxtx) {
++        if(spi->tx_buf)
++            data = spi->tx_buf[spi->tx_compl];
++        else
++            data = 0x00;
++        writel(data, spi->base + REG_TXDATA);
++        spi->tx_compl ++;
++        maxtx --;
++    }
++
++    if(spi->tx_compl < spi->len)
++        writel(REG_CONFIG_SET | REG_CONFIG_PIOEN | REG_CONFIG_IE_TXEMPTY | REG_CONFIG_IE_RXRDY, spi->base + REG_CONFIG);
++    else
++        writel(REG_CONFIG_SET | REG_CONFIG_PIOEN | REG_CONFIG_IE_RXRDY, spi->base + REG_CONFIG);
++}
++
++static int hx_spi_continue_rx(struct hx_spi *spi, unsigned status)
++{
++    unsigned maxrx = (status & REG_STATUS_RXFIFO_MASK) >> REG_STATUS_RXFIFO_SHIFT;
++    unsigned data;
++
++    while(spi->rx_compl < spi->len && maxrx) {
++        data = readl(spi->base + REG_RXDATA);
++        if(spi->rx_buf)
++            spi->rx_buf[spi->rx_compl] = data;
++        spi->rx_compl ++;
++        maxrx --;
++    }
++
++    if(spi->rx_compl >= spi->len) {
++        writel(REG_CONFIG_SET, spi->base + REG_CONFIG);
++        writel(REG_STATUS_COMPL | REG_STATUS_TXEMPTY | REG_STATUS_RXRDY, spi->base + REG_STATUS);
++        return 1;
++    }
++    return 0;
++}
++
++static irqreturn_t hx_spi_irq(int irq, void *dev_id)
++{
++    struct hx_spi *spi = dev_id;
++    unsigned long flags;
++    unsigned status;
++
++    spin_lock_irqsave(&spi->lock, flags);
++
++    status = readl(spi->base + REG_STATUS);
++    writel(status, spi->base + REG_STATUS);
++
++    hx_spi_continue_tx(spi, status);
++
++    if(hx_spi_continue_rx(spi, status))
++        complete(&spi->done);
++
++    spin_unlock_irqrestore(&spi->lock, flags);
++
++    return IRQ_HANDLED;
++}
++
++static void hx_spi_set_cs(struct spi_device *spid, int enable)
++{
++    struct hx_spi *spi = spidev_to_hx_spi(spid);
++    int cs = spi_get_chipselect(spid, 0);
++
++    if(!spi->csgpio || cs >= spi->csgpio->ndescs)
++        return;
++
++    gpiod_direction_output(spi->csgpio->desc[cs], !enable);
++}
++
++static int hx_spi_prepare(struct spi_device *spid, unsigned int speed)
++{
++    struct hx_spi *spi = spidev_to_hx_spi(spid);
++    u32 rate;
++
++    rate = DIV_ROUND_UP(spi->clkfreq, speed);
++    if(rate > REG_CLKDIV_MAX + 1)
++        return -EINVAL;
++    if(rate < 2)
++        rate = 2;
++
++    writel(0, spi->base + REG_CLKCFG);
++    writel(0, spi->base + REG_PIN);
++    writel(REG_STATUS_COMPL | REG_STATUS_TXEMPTY | REG_STATUS_RXRDY, spi->base + REG_STATUS);
++    writel(rate, spi->base + REG_CLKDIV);
++    writel(2, spi->base + REG_CLKIDLE);
++    writel(REG_STATUS_COMPL | REG_STATUS_TXEMPTY | REG_STATUS_RXRDY, spi->base + REG_STATUS);
++    writel(REG_CONFIG_SET, spi->base + REG_CONFIG);
++    writel(REG_CLKCFG_ENABLE, spi->base + REG_CLKCFG);
++    readl(spi->base + REG_CONFIG);
++
++    spi->speed = speed;
++
++    return 0;
++}
++
++static int hx_spi_transfer_one_message(struct spi_controller *master, struct spi_message *m)
++{
++    unsigned long timeout = msecs_to_jiffies(TIMEOUT_MS);
++    struct hx_spi *spi = spi_controller_get_devdata(master);
++    struct spi_device *spid = m->spi;
++    unsigned int speed = spid->max_speed_hz;
++    struct spi_transfer *t = NULL;
++    int status = 0;
++    unsigned long flags;
++
++    list_for_each_entry(t, &m->transfers, transfer_list)
++        if(t->speed_hz < speed)
++            speed = t->speed_hz;
++
++    if(hx_spi_prepare(spid, speed)) {
++        status = -EIO;
++        goto msg_done;
++    }
++
++    hx_spi_set_cs(spid, 1);
++
++    m->actual_length = 0;
++    list_for_each_entry(t, &m->transfers, transfer_list) {
++        spin_lock_irqsave(&spi->lock, flags);
++
++        reinit_completion(&spi->done);
++
++        spi->len = t->len;
++        spi->tx_compl = spi->rx_compl = 0;
++        spi->tx_buf = t->tx_buf;
++        spi->rx_buf = t->rx_buf;
++
++        writel(t->len, spi->base + REG_RXCNT);
++        writel(t->len, spi->base + REG_TXCNT);
++        writel(REG_CONFIG_SET | REG_CONFIG_PIOEN, spi->base + REG_CONFIG);
++
++        hx_spi_continue_tx(spi, readl(spi->base + REG_STATUS));
++
++        spin_unlock_irqrestore(&spi->lock, flags);
++
++        timeout = wait_for_completion_timeout(&spi->done, timeout);
++
++        spin_lock_irqsave(&spi->lock, flags);
++
++        writel(REG_CONFIG_SET, spi->base + REG_CONFIG);
++        writel(REG_STATUS_COMPL | REG_STATUS_TXEMPTY | REG_STATUS_RXRDY, spi->base + REG_STATUS);
++
++        if(timeout == 0) {
++            dev_err(&spid->dev, "transfer timed out with %d/%d remaining.\n", spi->len - spi->tx_compl, spi->len - spi->rx_compl);
++            status = -ETIMEDOUT;
++        }
++
++        m->actual_length += t->len;
++
++        spin_unlock_irqrestore(&spi->lock, flags);
++
++        if(status)
++            break;
++    }
++
++    hx_spi_set_cs(spid, 0);
++
++msg_done:
++    m->status = status;
++    spi_finalize_current_message(master);
++
++    return 0;
++}
++
++static int hx_spi_setup(struct spi_device *spid)
++{
++    struct hx_spi *spi = spidev_to_hx_spi(spid);
++
++    if(!spid->max_speed_hz || spid->max_speed_hz > (spi->clkfreq / 2))
++        spid->max_speed_hz = spi->clkfreq / 2;
++
++    if(spid->max_speed_hz < spi->clkfreq / (REG_CLKDIV_MAX + 1)) {
++        dev_err(&spid->dev, "setup: requested speed is too low: %d Hz\n", spid->max_speed_hz);
++        return -EINVAL;
++    }
++
++    return 0;
++}
++
++static const struct of_device_id hx_spi_match[] = {
++    { .compatible = "hx,spi" },
++    { .compatible = "apple,t8015-spi-legacy" },
++    {},
++};
++MODULE_DEVICE_TABLE(of, hx_spi_match);
++
++static int hx_spi_probe(struct platform_device *pdev)
++{
++    struct spi_controller *master;
++    struct hx_spi *spi;
++    void __iomem *base;
++    struct clk *clk;
++    struct gpio_descs *csgpio = NULL;
++    int ret, ncs, irq;
++
++    base = devm_platform_ioremap_resource(pdev, 0);
++    if(IS_ERR(base))
++        return PTR_ERR(base);
++
++    clk = devm_clk_get(&pdev->dev, NULL);
++    if(IS_ERR(clk)) {
++        dev_err(&pdev->dev, "unable to get clock: %ld.\n", PTR_ERR(clk));
++        return PTR_ERR(clk);
++    }
++
++    ncs = gpiod_count(&pdev->dev, "cs");
++    if(ncs > 0) {
++        csgpio = devm_gpiod_get_array(&pdev->dev, "cs", 0);
++        if(IS_ERR(csgpio)) {
++            if(PTR_ERR(csgpio) != -EPROBE_DEFER)
++                dev_err(&pdev->dev, "failed to get chip select gpios: %ld\n", PTR_ERR(csgpio));
++            return PTR_ERR(csgpio);
++        }
++    } else
++        ncs = 0;
++
++    ret = clk_prepare_enable(clk);
++    if(ret)
++        return ret;
++
++    master = devm_spi_alloc_host(&pdev->dev, sizeof(*spi));
++    if(!master) {
++        dev_info(&pdev->dev, "master allocation failed.\n");
++        return -ENOMEM;
++    }
++
++    master->mode_bits = SPI_LSB_FIRST;
++    master->flags = 0;
++    master->setup = hx_spi_setup;
++    master->transfer_one_message = hx_spi_transfer_one_message;
++    master->bits_per_word_mask = SPI_BPW_MASK(8);
++    master->dev.of_node = pdev->dev.of_node;
++    master->num_chipselect = ncs ? ncs : 1;
++
++    dev_set_drvdata(&pdev->dev, master);
++
++    spi = spi_controller_get_devdata(master);
++    spi->base = base;
++    spi->clk = clk;
++    spi->master = master;
++    spi->clkfreq = clk_get_rate(spi->clk);
++    spi->csgpio = csgpio;
++
++    dev_info(&pdev->dev, "Hx SPI at %d MHz, %d chip select GPIO%s.\n", spi->clkfreq / 1000000, ncs, ncs == 1 ? "" : "s");
++
++    spin_lock_init(&spi->lock);
++    init_completion(&spi->done);
++
++    irq = platform_get_irq(pdev, 0);
++    if(irq < 0)
++        return irq;
++
++    ret = devm_request_irq(&pdev->dev, irq, hx_spi_irq, 0, dev_name(&pdev->dev), spi);
++    if(ret < 0)
++        return ret;
++
++    return devm_spi_register_controller(&pdev->dev, master);
++}
++
++static void hx_spi_remove(struct platform_device *pdev)
++{
++    struct spi_controller *master;
++    struct hx_spi *spi;
++
++    master = dev_get_drvdata(&pdev->dev);
++    spi = spi_controller_get_devdata(master);
++
++    clk_disable_unprepare(spi->clk);
++}
++
++MODULE_ALIAS("platform:spi-hx");
++
++static struct platform_driver hx_spi_driver = {
++    .driver = {
++        .name = "spi-hx",
++        .of_match_table = hx_spi_match,
++    },
++    .probe = hx_spi_probe,
++    .remove = hx_spi_remove,
++};
++
++module_platform_driver(hx_spi_driver);
++
++MODULE_DESCRIPTION("Hx SoC SPI driver");
++MODULE_AUTHOR("Corellium LLC");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/thermal/apple_s8003_thermal.c b/drivers/thermal/apple_s8003_thermal.c
+index 2695ed41e..1501fe13c 100644
+--- a/drivers/thermal/apple_s8003_thermal.c
++++ b/drivers/thermal/apple_s8003_thermal.c
+@@ -21,6 +21,7 @@
+ #include <linux/jiffies.h>
+ #include <linux/mod_devicetable.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/mutex.h>
+ #include <linux/platform_device.h>
+ #include <linux/thermal.h>
+@@ -69,6 +70,21 @@ static const struct s8003_sensor_desc s8003_sensors[] = {
+ 	[5] = { S8003_PAGE_TCC, 0x200, 0x468, 0x220, 0x238, 15 },
+ };
+ 
++static const struct s8003_sensor_desc t8015_sensors[] = {
++	[0] = { S8003_PAGE_SOC, 0x000, 0x004, 0x4000, 0x020, 14 },
++	[1] = { S8003_PAGE_SOC, 0x200, 0x204, 0x4200, 0x220, 14 },
++	[2] = { S8003_PAGE_SOC, 0x400, 0x404, 0x4400, 0x420, 14 },
++	[3] = { S8003_PAGE_SOC, 0x600, 0x604, 0x4600, 0x620, 14 },
++};
++
++struct s8003_soc {
++	const struct s8003_sensor_desc *sensors;
++	unsigned int count;
++};
++
++static const struct s8003_soc s8003_soc = { s8003_sensors, ARRAY_SIZE(s8003_sensors) };
++static const struct s8003_soc t8015_soc = { t8015_sensors, ARRAY_SIZE(t8015_sensors) };
++
+ struct s8003_thermal;
+ 
+ struct s8003_sensor {
+@@ -82,7 +98,7 @@ struct s8003_sensor {
+ 
+ struct s8003_thermal {
+ 	void __iomem *page[S8003_PAGES];
+-	struct s8003_sensor sensor[ARRAY_SIZE(s8003_sensors)];
++	struct s8003_sensor sensor[8];
+ };
+ 
+ static int s8003_sample(struct s8003_sensor *s)
+@@ -143,6 +159,7 @@ static int s8003_thermal_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct s8003_thermal *priv;
++	const struct s8003_soc *soc = of_device_get_match_data(dev);
+ 	unsigned int i;
+ 	int ret;
+ 
+@@ -153,16 +170,20 @@ static int s8003_thermal_probe(struct platform_device *pdev)
+ 	priv->page[S8003_PAGE_SOC] = devm_platform_ioremap_resource_byname(pdev, "soc");
+ 	if (IS_ERR(priv->page[S8003_PAGE_SOC]))
+ 		return PTR_ERR(priv->page[S8003_PAGE_SOC]);
+-	priv->page[S8003_PAGE_TCC] = devm_platform_ioremap_resource_byname(pdev, "tcc");
+-	if (IS_ERR(priv->page[S8003_PAGE_TCC]))
+-		return PTR_ERR(priv->page[S8003_PAGE_TCC]);
++	if (platform_get_resource_byname(pdev, IORESOURCE_MEM, "tcc")) {
++		priv->page[S8003_PAGE_TCC] = devm_platform_ioremap_resource_byname(pdev, "tcc");
++		if (IS_ERR(priv->page[S8003_PAGE_TCC]))
++			return PTR_ERR(priv->page[S8003_PAGE_TCC]);
++	}
+ 
+-	for (i = 0; i < ARRAY_SIZE(s8003_sensors); i++) {
+-		const struct s8003_sensor_desc *d = &s8003_sensors[i];
++	if (!soc)
++		soc = &s8003_soc;
++	for (i = 0; i < soc->count; i++) {
++		const struct s8003_sensor_desc *d = &soc->sensors[i];
+ 		struct s8003_sensor *s = &priv->sensor[i];
+ 		struct thermal_zone_device *tz;
+ 
+-		if (!d->bk)
++		if (!d->bk || !priv->page[d->page])
+ 			continue;
+ 
+ 		s->priv = priv;
+@@ -193,7 +214,8 @@ static int s8003_thermal_probe(struct platform_device *pdev)
+ }
+ 
+ static const struct of_device_id s8003_thermal_of_match[] = {
+-	{ .compatible = "apple,s8003-thermal" },
++	{ .compatible = "apple,s8003-thermal", .data = &s8003_soc },
++	{ .compatible = "apple,t8015-thermal", .data = &t8015_soc },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, s8003_thermal_of_match);
+diff --git a/drivers/watchdog/apple_wdt.c b/drivers/watchdog/apple_wdt.c
+index f53395329..54e79e4ca 100644
+--- a/drivers/watchdog/apple_wdt.c
++++ b/drivers/watchdog/apple_wdt.c
+@@ -184,8 +184,10 @@ static int apple_wdt_probe(struct platform_device *pdev)
+ 	wdt->wdd.timeout = APPLE_WDT_TIMEOUT_DEFAULT;
+ 
+ 	wdt_ctrl = readl_relaxed(wdt->regs + APPLE_WDT_WD1_CTRL);
+-	if (wdt_ctrl & APPLE_WDT_CTRL_RESET_EN)
+-		set_bit(WDOG_HW_RUNNING, &wdt->wdd.status);
++	if (wdt_ctrl & APPLE_WDT_CTRL_RESET_EN) {
++		dev_info(dev, "ip8: watchdog was running (ctrl %08x), stopping it\n", wdt_ctrl);
++		writel_relaxed(0, wdt->regs + APPLE_WDT_WD1_CTRL);
++	}
+ 
+ 	watchdog_init_timeout(&wdt->wdd, 0, dev);
+ 	apple_wdt_set_timeout(&wdt->wdd, wdt->wdd.timeout);
+diff --git a/include/drm/drm_format_helper.h b/include/drm/drm_format_helper.h
+index 2b5c1aef8..e183ec536 100644
+--- a/include/drm/drm_format_helper.h
++++ b/include/drm/drm_format_helper.h
+@@ -113,6 +113,10 @@ void drm_fb_xrgb8888_to_xbgr8888(struct iosys_map *dst, const unsigned int *dst_
+ void drm_fb_xrgb8888_to_bgrx8888(struct iosys_map *dst, const unsigned int *dst_pitch,
+ 				 const struct iosys_map *src, const struct drm_framebuffer *fb,
+ 				 const struct drm_rect *clip, struct drm_format_conv_state *state);
++void drm_fb_abgr8888_to_xrgb2101010(struct iosys_map *dst, const unsigned int *dst_pitch,
++				    const struct iosys_map *src, const struct drm_framebuffer *fb,
++				    const struct drm_rect *clip,
++				    struct drm_format_conv_state *state);
+ void drm_fb_xrgb8888_to_xrgb2101010(struct iosys_map *dst, const unsigned int *dst_pitch,
+ 				    const struct iosys_map *src, const struct drm_framebuffer *fb,
+ 				    const struct drm_rect *clip,
+diff --git a/include/uapi/linux/netfilter/xt_connmark.h b/include/uapi/linux/netfilter/xt_connmark.h
+index 36cc956ea..41b578ccd 100644
+--- a/include/uapi/linux/netfilter/xt_connmark.h
++++ b/include/uapi/linux/netfilter/xt_connmark.h
+@@ -1,7 +1,37 @@
+-/* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
+-#ifndef _XT_CONNMARK_H_target
+-#define _XT_CONNMARK_H_target
++/* SPDX-License-Identifier: GPL-2.0+ WITH Linux-syscall-note */
++/* Copyright (C) 2002,2004 MARA Systems AB <https://www.marasystems.com>
++ * by Henrik Nordstrom <hno@marasystems.com>
++ */
+ 
+-#include <linux/netfilter/xt_connmark.h>
++#ifndef _XT_CONNMARK_H
++#define _XT_CONNMARK_H
+ 
+-#endif /*_XT_CONNMARK_H_target*/
++#include <linux/types.h>
++
++enum {
++	XT_CONNMARK_SET = 0,
++	XT_CONNMARK_SAVE,
++	XT_CONNMARK_RESTORE
++};
++
++enum {
++	D_SHIFT_LEFT = 0,
++	D_SHIFT_RIGHT,
++};
++
++struct xt_connmark_tginfo1 {
++	__u32 ctmark, ctmask, nfmask;
++	__u8 mode;
++};
++
++struct xt_connmark_tginfo2 {
++	__u32 ctmark, ctmask, nfmask;
++	__u8 shift_dir, shift_bits, mode;
++};
++
++struct xt_connmark_mtinfo1 {
++	__u32 mark, mask;
++	__u8 invert;
++};
++
++#endif
+diff --git a/include/uapi/linux/netfilter/xt_dscp.h b/include/uapi/linux/netfilter/xt_dscp.h
+index 223d635e8..7594e4df8 100644
+--- a/include/uapi/linux/netfilter/xt_dscp.h
++++ b/include/uapi/linux/netfilter/xt_dscp.h
+@@ -1,27 +1,31 @@
+ /* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
+-/* x_tables module for setting the IPv4/IPv6 DSCP field
++/* x_tables module for matching the IPv4/IPv6 DSCP field
+  *
+  * (C) 2002 Harald Welte <laforge@gnumonks.org>
+- * based on ipt_FTOS.c (C) 2000 by Matthew G. Marsh <mgm@paktronix.com>
+  * This software is distributed under GNU GPL v2, 1991
+  *
+  * See RFC2474 for a description of the DSCP field within the IP Header.
+  *
+- * xt_DSCP.h,v 1.7 2002/03/14 12:03:13 laforge Exp
++ * xt_dscp.h,v 1.3 2002/08/05 19:00:21 laforge Exp
+ */
+-#ifndef _XT_DSCP_TARGET_H
+-#define _XT_DSCP_TARGET_H
+-#include <linux/netfilter/xt_dscp.h>
++#ifndef _XT_DSCP_H
++#define _XT_DSCP_H
++
+ #include <linux/types.h>
+ 
+-/* target info */
+-struct xt_DSCP_info {
++#define XT_DSCP_MASK	0xfc
++#define XT_DSCP_SHIFT	2
++#define XT_DSCP_MAX	0x3f
++
++struct xt_dscp_info {
+ 	__u8 dscp;
++	__u8 invert;
+ };
+ 
+-struct xt_tos_target_info {
+-	__u8 tos_value;
++struct xt_tos_match_info {
+ 	__u8 tos_mask;
++	__u8 tos_value;
++	__u8 invert;
+ };
+ 
+-#endif /* _XT_DSCP_TARGET_H */
++#endif
+diff --git a/include/uapi/linux/netfilter/xt_mark.h b/include/uapi/linux/netfilter/xt_mark.h
+index f1fe2b4be..9d0526ced 100644
+--- a/include/uapi/linux/netfilter/xt_mark.h
++++ b/include/uapi/linux/netfilter/xt_mark.h
+@@ -1,7 +1,16 @@
+ /* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
+-#ifndef _XT_MARK_H_target
+-#define _XT_MARK_H_target
++#ifndef _XT_MARK_H
++#define _XT_MARK_H
+ 
+-#include <linux/netfilter/xt_mark.h>
++#include <linux/types.h>
+ 
+-#endif /*_XT_MARK_H_target */
++struct xt_mark_tginfo2 {
++	__u32 mark, mask;
++};
++
++struct xt_mark_mtinfo1 {
++	__u32 mark, mask;
++	__u8 invert;
++};
++
++#endif
+diff --git a/include/uapi/linux/netfilter/xt_rateest.h b/include/uapi/linux/netfilter/xt_rateest.h
+index 2b87a71e6..52a37bdc1 100644
+--- a/include/uapi/linux/netfilter/xt_rateest.h
++++ b/include/uapi/linux/netfilter/xt_rateest.h
+@@ -1,17 +1,39 @@
+ /* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
+-#ifndef _XT_RATEEST_TARGET_H
+-#define _XT_RATEEST_TARGET_H
++#ifndef _XT_RATEEST_MATCH_H
++#define _XT_RATEEST_MATCH_H
+ 
+ #include <linux/types.h>
+ #include <linux/if.h>
+ 
+-struct xt_rateest_target_info {
+-	char			name[IFNAMSIZ];
+-	__s8			interval;
+-	__u8		ewma_log;
++enum xt_rateest_match_flags {
++	XT_RATEEST_MATCH_INVERT	= 1<<0,
++	XT_RATEEST_MATCH_ABS	= 1<<1,
++	XT_RATEEST_MATCH_REL	= 1<<2,
++	XT_RATEEST_MATCH_DELTA	= 1<<3,
++	XT_RATEEST_MATCH_BPS	= 1<<4,
++	XT_RATEEST_MATCH_PPS	= 1<<5,
++};
++
++enum xt_rateest_match_mode {
++	XT_RATEEST_MATCH_NONE,
++	XT_RATEEST_MATCH_EQ,
++	XT_RATEEST_MATCH_LT,
++	XT_RATEEST_MATCH_GT,
++};
++
++struct xt_rateest_match_info {
++	char			name1[IFNAMSIZ];
++	char			name2[IFNAMSIZ];
++	__u16		flags;
++	__u16		mode;
++	__u32		bps1;
++	__u32		pps1;
++	__u32		bps2;
++	__u32		pps2;
+ 
+ 	/* Used internally by the kernel */
+-	struct xt_rateest	*est __attribute__((aligned(8)));
++	struct xt_rateest	*est1 __attribute__((aligned(8)));
++	struct xt_rateest	*est2 __attribute__((aligned(8)));
+ };
+ 
+-#endif /* _XT_RATEEST_TARGET_H */
++#endif
+diff --git a/include/uapi/linux/netfilter/xt_tcpmss.h b/include/uapi/linux/netfilter/xt_tcpmss.h
+index 65ea6c9da..2268f58b4 100644
+--- a/include/uapi/linux/netfilter/xt_tcpmss.h
++++ b/include/uapi/linux/netfilter/xt_tcpmss.h
+@@ -1,13 +1,12 @@
+ /* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
+-#ifndef _XT_TCPMSS_H
+-#define _XT_TCPMSS_H
++#ifndef _XT_TCPMSS_MATCH_H
++#define _XT_TCPMSS_MATCH_H
+ 
+ #include <linux/types.h>
+ 
+-struct xt_tcpmss_info {
+-	__u16 mss;
++struct xt_tcpmss_match_info {
++    __u16 mss_min, mss_max;
++    __u8 invert;
+ };
+ 
+-#define XT_TCPMSS_CLAMP_PMTU 0xffff
+-
+-#endif /* _XT_TCPMSS_H */
++#endif
+diff --git a/include/uapi/linux/netfilter_ipv4/ipt_ecn.h b/include/uapi/linux/netfilter_ipv4/ipt_ecn.h
+index e3630fd04..8121bec47 100644
+--- a/include/uapi/linux/netfilter_ipv4/ipt_ecn.h
++++ b/include/uapi/linux/netfilter_ipv4/ipt_ecn.h
+@@ -1,34 +1,16 @@
+ /* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
+-/* Header file for iptables ipt_ECN target
+- *
+- * (C) 2002 by Harald Welte <laforge@gnumonks.org>
+- *
+- * This software is distributed under GNU GPL v2, 1991
+- * 
+- * ipt_ECN.h,v 1.3 2002/05/29 12:17:40 laforge Exp
+-*/
+-#ifndef _IPT_ECN_TARGET_H
+-#define _IPT_ECN_TARGET_H
++#ifndef _IPT_ECN_H
++#define _IPT_ECN_H
+ 
+-#include <linux/types.h>
+-#include <linux/netfilter/xt_DSCP.h>
++#include <linux/netfilter/xt_ecn.h>
++#define ipt_ecn_info xt_ecn_info
+ 
+-#define IPT_ECN_IP_MASK	(~XT_DSCP_MASK)
+-
+-#define IPT_ECN_OP_SET_IP	0x01	/* set ECN bits of IPv4 header */
+-#define IPT_ECN_OP_SET_ECE	0x10	/* set ECE bit of TCP header */
+-#define IPT_ECN_OP_SET_CWR	0x20	/* set CWR bit of TCP header */
+-
+-#define IPT_ECN_OP_MASK		0xce
+-
+-struct ipt_ECN_info {
+-	__u8 operation;	/* bitset of operations */
+-	__u8 ip_ect;	/* ECT codepoint of IPv4 header, pre-shifted */
+-	union {
+-		struct {
+-			__u8 ece:1, cwr:1; /* TCP ECT bits */
+-		} tcp;
+-	} proto;
++enum {
++	IPT_ECN_IP_MASK       = XT_ECN_IP_MASK,
++	IPT_ECN_OP_MATCH_IP   = XT_ECN_OP_MATCH_IP,
++	IPT_ECN_OP_MATCH_ECE  = XT_ECN_OP_MATCH_ECE,
++	IPT_ECN_OP_MATCH_CWR  = XT_ECN_OP_MATCH_CWR,
++	IPT_ECN_OP_MATCH_MASK = XT_ECN_OP_MATCH_MASK,
+ };
+ 
+-#endif /* _IPT_ECN_TARGET_H */
++#endif
+diff --git a/include/uapi/linux/netfilter_ipv4/ipt_ttl.h b/include/uapi/linux/netfilter_ipv4/ipt_ttl.h
+index 57d2fc67a..ad0226a86 100644
+--- a/include/uapi/linux/netfilter_ipv4/ipt_ttl.h
++++ b/include/uapi/linux/netfilter_ipv4/ipt_ttl.h
+@@ -1,6 +1,6 @@
+ /* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
+-/* TTL modification module for IP tables
+- * (C) 2000 by Harald Welte <laforge@netfilter.org> */
++/* IP tables module for matching the value of the TTL
++ * (C) 2000 by Harald Welte <laforge@gnumonks.org> */
+ 
+ #ifndef _IPT_TTL_H
+ #define _IPT_TTL_H
+@@ -8,14 +8,14 @@
+ #include <linux/types.h>
+ 
+ enum {
+-	IPT_TTL_SET = 0,
+-	IPT_TTL_INC,
+-	IPT_TTL_DEC
++	IPT_TTL_EQ = 0,
++	IPT_TTL_NE,
++	IPT_TTL_LT,
++	IPT_TTL_GT,
+ };
+ 
+-#define IPT_TTL_MAXMODE	IPT_TTL_DEC
+ 
+-struct ipt_TTL_info {
++struct ipt_ttl_info {
+ 	__u8	mode;
+ 	__u8	ttl;
+ };
+diff --git a/include/uapi/linux/netfilter_ipv6/ip6t_hl.h b/include/uapi/linux/netfilter_ipv6/ip6t_hl.h
+index eaed56a28..6b62f9418 100644
+--- a/include/uapi/linux/netfilter_ipv6/ip6t_hl.h
++++ b/include/uapi/linux/netfilter_ipv6/ip6t_hl.h
+@@ -1,7 +1,7 @@
+ /* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
+-/* Hop Limit modification module for ip6tables
++/* ip6tables module for matching the Hop Limit value
+  * Maciej Soltysiak <solt@dns.toxicfilms.tv>
+- * Based on HW's TTL module */
++ * Based on HW's ttl module */
+ 
+ #ifndef _IP6T_HL_H
+ #define _IP6T_HL_H
+@@ -9,14 +9,14 @@
+ #include <linux/types.h>
+ 
+ enum {
+-	IP6T_HL_SET = 0,
+-	IP6T_HL_INC,
+-	IP6T_HL_DEC
++	IP6T_HL_EQ = 0,
++	IP6T_HL_NE,
++	IP6T_HL_LT,
++	IP6T_HL_GT,
+ };
+ 
+-#define IP6T_HL_MAXMODE	IP6T_HL_DEC
+ 
+-struct ip6t_HL_info {
++struct ip6t_hl_info {
+ 	__u8	mode;
+ 	__u8	hop_limit;
+ };
+diff --git a/kernel/reboot.c b/kernel/reboot.c
+index f070c5c11..b05266916 100644
+--- a/kernel/reboot.c
++++ b/kernel/reboot.c
+@@ -725,6 +725,12 @@ DEFINE_MUTEX(system_transition_mutex);
+  *
+  * reboot doesn't sync: do that yourself before calling this.
+  */
++static bool ip8_noreboot;
++core_param(ip8_noreboot, ip8_noreboot, bool, 0644);
++unsigned int ip8_gate = 0xff;
++EXPORT_SYMBOL(ip8_gate);
++core_param(ip8_gate, ip8_gate, uint, 0644);
++
+ SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,
+ 		void __user *, arg)
+ {
+@@ -753,6 +759,19 @@ SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,
+ 	if (ret)
+ 		return ret;
+ 
++	if (ip8_noreboot && (cmd == LINUX_REBOOT_CMD_RESTART || cmd == LINUX_REBOOT_CMD_RESTART2 ||
++			     cmd == LINUX_REBOOT_CMD_HALT || cmd == LINUX_REBOOT_CMD_POWER_OFF)) {
++		char why[128] = "";
++		if (cmd == LINUX_REBOOT_CMD_RESTART2 &&
++		    strncpy_from_user(why, arg, sizeof(why) - 1) < 0)
++			why[0] = 0;
++		pr_emerg("ip8: reboot blocked (cmd %x %s) by %s[%d]\n", cmd, why, current->comm, task_pid_nr(current));
++		for (;;) {
++			schedule_timeout_interruptible(10 * HZ);
++			pr_emerg("ip8: reboot blocked (cmd %x %s) by %s[%d]\n", cmd, why, current->comm, task_pid_nr(current));
++		}
++	}
++
+ 	/* Instead of trying to make the power_off code look like
+ 	 * halt when pm_power_off is not set do it the easy way.
+ 	 */
+diff --git a/net/netfilter/xt_dscp.c b/net/netfilter/xt_dscp.c
+index cfa44515a..878f27016 100644
+--- a/net/netfilter/xt_dscp.c
++++ b/net/netfilter/xt_dscp.c
+@@ -1,11 +1,8 @@
+ // SPDX-License-Identifier: GPL-2.0-only
+-/* x_tables module for setting the IPv4/IPv6 DSCP field, Version 1.8
++/* IP tables module for matching the value of the IPv4/IPv6 DSCP field
+  *
+  * (C) 2002 by Harald Welte <laforge@netfilter.org>
+- * based on ipt_FTOS.c (C) 2000 by Matthew G. Marsh <mgm@paktronix.com>
+- *
+- * See RFC2474 for a description of the DSCP field within the IP Header.
+-*/
++ */
+ #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
+ #include <linux/module.h>
+ #include <linux/skbuff.h>
+@@ -14,148 +11,112 @@
+ #include <net/dsfield.h>
+ 
+ #include <linux/netfilter/x_tables.h>
+-#include <linux/netfilter/xt_DSCP.h>
++#include <linux/netfilter/xt_dscp.h>
+ 
+ MODULE_AUTHOR("Harald Welte <laforge@netfilter.org>");
+-MODULE_DESCRIPTION("Xtables: DSCP/TOS field modification");
++MODULE_DESCRIPTION("Xtables: DSCP/TOS field match");
+ MODULE_LICENSE("GPL");
+-MODULE_ALIAS("ipt_DSCP");
+-MODULE_ALIAS("ip6t_DSCP");
+-MODULE_ALIAS("ipt_TOS");
+-MODULE_ALIAS("ip6t_TOS");
+-
+-#define XT_DSCP_ECN_MASK	3u
++MODULE_ALIAS("ipt_dscp");
++MODULE_ALIAS("ip6t_dscp");
++MODULE_ALIAS("ipt_tos");
++MODULE_ALIAS("ip6t_tos");
+ 
+-static unsigned int
+-dscp_tg(struct sk_buff *skb, const struct xt_action_param *par)
++static bool
++dscp_mt(const struct sk_buff *skb, struct xt_action_param *par)
+ {
+-	const struct xt_DSCP_info *dinfo = par->targinfo;
++	const struct xt_dscp_info *info = par->matchinfo;
+ 	u_int8_t dscp = ipv4_get_dsfield(ip_hdr(skb)) >> XT_DSCP_SHIFT;
+ 
+-	if (dscp != dinfo->dscp) {
+-		if (skb_ensure_writable(skb, sizeof(struct iphdr)))
+-			return NF_DROP;
+-
+-		ipv4_change_dsfield(ip_hdr(skb), XT_DSCP_ECN_MASK,
+-				    dinfo->dscp << XT_DSCP_SHIFT);
+-
+-	}
+-	return XT_CONTINUE;
++	return (dscp == info->dscp) ^ !!info->invert;
+ }
+ 
+-static unsigned int
+-dscp_tg6(struct sk_buff *skb, const struct xt_action_param *par)
++static bool
++dscp_mt6(const struct sk_buff *skb, struct xt_action_param *par)
+ {
+-	const struct xt_DSCP_info *dinfo = par->targinfo;
++	const struct xt_dscp_info *info = par->matchinfo;
+ 	u_int8_t dscp = ipv6_get_dsfield(ipv6_hdr(skb)) >> XT_DSCP_SHIFT;
+ 
+-	if (dscp != dinfo->dscp) {
+-		if (skb_ensure_writable(skb, sizeof(struct ipv6hdr)))
+-			return NF_DROP;
+-
+-		ipv6_change_dsfield(ipv6_hdr(skb), XT_DSCP_ECN_MASK,
+-				    dinfo->dscp << XT_DSCP_SHIFT);
+-	}
+-	return XT_CONTINUE;
++	return (dscp == info->dscp) ^ !!info->invert;
+ }
+ 
+-static int dscp_tg_check(const struct xt_tgchk_param *par)
++static int dscp_mt_check(const struct xt_mtchk_param *par)
+ {
+-	const struct xt_DSCP_info *info = par->targinfo;
++	const struct xt_dscp_info *info = par->matchinfo;
+ 
+ 	if (info->dscp > XT_DSCP_MAX)
+ 		return -EDOM;
++
+ 	return 0;
+ }
+ 
+-static unsigned int
+-tos_tg(struct sk_buff *skb, const struct xt_action_param *par)
++static int tos_mt_check(const struct xt_mtchk_param *par)
+ {
+-	const struct xt_tos_target_info *info = par->targinfo;
+-	struct iphdr *iph = ip_hdr(skb);
+-	u_int8_t orig, nv;
++	const struct xt_tos_match_info *info = par->matchinfo;
+ 
+-	orig = ipv4_get_dsfield(iph);
+-	nv   = (orig & ~info->tos_mask) ^ info->tos_value;
++	if (info->invert > 1)
++		return -EINVAL;
+ 
+-	if (orig != nv) {
+-		if (skb_ensure_writable(skb, sizeof(struct iphdr)))
+-			return NF_DROP;
+-		iph = ip_hdr(skb);
+-		ipv4_change_dsfield(iph, 0, nv);
+-	}
+-
+-	return XT_CONTINUE;
++	return 0;
+ }
+ 
+-static unsigned int
+-tos_tg6(struct sk_buff *skb, const struct xt_action_param *par)
++static bool tos_mt(const struct sk_buff *skb, struct xt_action_param *par)
+ {
+-	const struct xt_tos_target_info *info = par->targinfo;
+-	struct ipv6hdr *iph = ipv6_hdr(skb);
+-	u_int8_t orig, nv;
+-
+-	orig = ipv6_get_dsfield(iph);
+-	nv   = (orig & ~info->tos_mask) ^ info->tos_value;
+-
+-	if (orig != nv) {
+-		if (skb_ensure_writable(skb, sizeof(struct iphdr)))
+-			return NF_DROP;
+-		iph = ipv6_hdr(skb);
+-		ipv6_change_dsfield(iph, 0, nv);
+-	}
+-
+-	return XT_CONTINUE;
++	const struct xt_tos_match_info *info = par->matchinfo;
++
++	if (xt_family(par) == NFPROTO_IPV4)
++		return ((ip_hdr(skb)->tos & info->tos_mask) ==
++		       info->tos_value) ^ !!info->invert;
++	else
++		return ((ipv6_get_dsfield(ipv6_hdr(skb)) & info->tos_mask) ==
++		       info->tos_value) ^ !!info->invert;
+ }
+ 
+-static struct xt_target dscp_tg_reg[] __read_mostly = {
++static struct xt_match dscp_mt_reg[] __read_mostly = {
+ 	{
+-		.name		= "DSCP",
++		.name		= "dscp",
+ 		.family		= NFPROTO_IPV4,
+-		.checkentry	= dscp_tg_check,
+-		.target		= dscp_tg,
+-		.targetsize	= sizeof(struct xt_DSCP_info),
+-		.table		= "mangle",
++		.checkentry	= dscp_mt_check,
++		.match		= dscp_mt,
++		.matchsize	= sizeof(struct xt_dscp_info),
+ 		.me		= THIS_MODULE,
+ 	},
+ 	{
+-		.name		= "DSCP",
++		.name		= "dscp",
+ 		.family		= NFPROTO_IPV6,
+-		.checkentry	= dscp_tg_check,
+-		.target		= dscp_tg6,
+-		.targetsize	= sizeof(struct xt_DSCP_info),
+-		.table		= "mangle",
++		.checkentry	= dscp_mt_check,
++		.match		= dscp_mt6,
++		.matchsize	= sizeof(struct xt_dscp_info),
+ 		.me		= THIS_MODULE,
+ 	},
+ 	{
+-		.name		= "TOS",
++		.name		= "tos",
+ 		.revision	= 1,
+ 		.family		= NFPROTO_IPV4,
+-		.table		= "mangle",
+-		.target		= tos_tg,
+-		.targetsize	= sizeof(struct xt_tos_target_info),
++		.checkentry	= tos_mt_check,
++		.match		= tos_mt,
++		.matchsize	= sizeof(struct xt_tos_match_info),
+ 		.me		= THIS_MODULE,
+ 	},
+ 	{
+-		.name		= "TOS",
++		.name		= "tos",
+ 		.revision	= 1,
+ 		.family		= NFPROTO_IPV6,
+-		.table		= "mangle",
+-		.target		= tos_tg6,
+-		.targetsize	= sizeof(struct xt_tos_target_info),
++		.checkentry	= tos_mt_check,
++		.match		= tos_mt,
++		.matchsize	= sizeof(struct xt_tos_match_info),
+ 		.me		= THIS_MODULE,
+ 	},
+ };
+ 
+-static int __init dscp_tg_init(void)
++static int __init dscp_mt_init(void)
+ {
+-	return xt_register_targets(dscp_tg_reg, ARRAY_SIZE(dscp_tg_reg));
++	return xt_register_matches(dscp_mt_reg, ARRAY_SIZE(dscp_mt_reg));
+ }
+ 
+-static void __exit dscp_tg_exit(void)
++static void __exit dscp_mt_exit(void)
+ {
+-	xt_unregister_targets(dscp_tg_reg, ARRAY_SIZE(dscp_tg_reg));
++	xt_unregister_matches(dscp_mt_reg, ARRAY_SIZE(dscp_mt_reg));
+ }
+ 
+-module_init(dscp_tg_init);
+-module_exit(dscp_tg_exit);
++module_init(dscp_mt_init);
++module_exit(dscp_mt_exit);
+diff --git a/net/netfilter/xt_hl.c b/net/netfilter/xt_hl.c
+index 7873b834c..59e93d97b 100644
+--- a/net/netfilter/xt_hl.c
++++ b/net/netfilter/xt_hl.c
+@@ -1,159 +1,120 @@
+ // SPDX-License-Identifier: GPL-2.0-only
+ /*
+- * TTL modification target for IP tables
+- * (C) 2000,2005 by Harald Welte <laforge@netfilter.org>
++ * IP tables module for matching the value of the TTL
++ * (C) 2000,2001 by Harald Welte <laforge@netfilter.org>
+  *
+- * Hop Limit modification target for ip6tables
+- * Maciej Soltysiak <solt@dns.toxicfilms.tv>
++ * Hop Limit matching module
++ * (C) 2001-2002 Maciej Soltysiak <solt@dns.toxicfilms.tv>
+  */
+ #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
+-#include <linux/module.h>
+-#include <linux/skbuff.h>
++
+ #include <linux/ip.h>
+ #include <linux/ipv6.h>
+-#include <net/checksum.h>
++#include <linux/module.h>
++#include <linux/skbuff.h>
+ 
+ #include <linux/netfilter/x_tables.h>
+-#include <linux/netfilter_ipv4/ipt_TTL.h>
+-#include <linux/netfilter_ipv6/ip6t_HL.h>
++#include <linux/netfilter_ipv4/ipt_ttl.h>
++#include <linux/netfilter_ipv6/ip6t_hl.h>
+ 
+-MODULE_AUTHOR("Harald Welte <laforge@netfilter.org>");
+ MODULE_AUTHOR("Maciej Soltysiak <solt@dns.toxicfilms.tv>");
+-MODULE_DESCRIPTION("Xtables: Hoplimit/TTL Limit field modification target");
++MODULE_DESCRIPTION("Xtables: Hoplimit/TTL field match");
+ MODULE_LICENSE("GPL");
++MODULE_ALIAS("ipt_ttl");
++MODULE_ALIAS("ip6t_hl");
+ 
+-static unsigned int
+-ttl_tg(struct sk_buff *skb, const struct xt_action_param *par)
++static int ttl_mt_check(const struct xt_mtchk_param *par)
+ {
+-	struct iphdr *iph;
+-	const struct ipt_TTL_info *info = par->targinfo;
+-	int new_ttl;
+-
+-	if (skb_ensure_writable(skb, sizeof(*iph)))
+-		return NF_DROP;
++	const struct ipt_ttl_info *info = par->matchinfo;
+ 
+-	iph = ip_hdr(skb);
+-
+-	switch (info->mode) {
+-	case IPT_TTL_SET:
+-		new_ttl = info->ttl;
+-		break;
+-	case IPT_TTL_INC:
+-		new_ttl = iph->ttl + info->ttl;
+-		if (new_ttl > 255)
+-			new_ttl = 255;
+-		break;
+-	case IPT_TTL_DEC:
+-		new_ttl = iph->ttl - info->ttl;
+-		if (new_ttl < 0)
+-			new_ttl = 0;
+-		break;
+-	default:
+-		new_ttl = iph->ttl;
+-		break;
+-	}
+-
+-	if (new_ttl != iph->ttl) {
+-		csum_replace2(&iph->check, htons(iph->ttl << 8),
+-					   htons(new_ttl << 8));
+-		iph->ttl = new_ttl;
++	if (info->mode > IPT_TTL_GT) {
++		pr_info_ratelimited("Unknown TTL match mode: %d\n", info->mode);
++		return -EINVAL;
+ 	}
+ 
+-	return XT_CONTINUE;
++	return 0;
+ }
+ 
+-static unsigned int
+-hl_tg6(struct sk_buff *skb, const struct xt_action_param *par)
++static bool ttl_mt(const struct sk_buff *skb, struct xt_action_param *par)
+ {
+-	struct ipv6hdr *ip6h;
+-	const struct ip6t_HL_info *info = par->targinfo;
+-	int new_hl;
+-
+-	if (skb_ensure_writable(skb, sizeof(*ip6h)))
+-		return NF_DROP;
+-
+-	ip6h = ipv6_hdr(skb);
++	const struct ipt_ttl_info *info = par->matchinfo;
++	const u8 ttl = ip_hdr(skb)->ttl;
+ 
+ 	switch (info->mode) {
+-	case IP6T_HL_SET:
+-		new_hl = info->hop_limit;
+-		break;
+-	case IP6T_HL_INC:
+-		new_hl = ip6h->hop_limit + info->hop_limit;
+-		if (new_hl > 255)
+-			new_hl = 255;
+-		break;
+-	case IP6T_HL_DEC:
+-		new_hl = ip6h->hop_limit - info->hop_limit;
+-		if (new_hl < 0)
+-			new_hl = 0;
+-		break;
+-	default:
+-		new_hl = ip6h->hop_limit;
+-		break;
++	case IPT_TTL_EQ:
++		return ttl == info->ttl;
++	case IPT_TTL_NE:
++		return ttl != info->ttl;
++	case IPT_TTL_LT:
++		return ttl < info->ttl;
++	case IPT_TTL_GT:
++		return ttl > info->ttl;
+ 	}
+ 
+-	ip6h->hop_limit = new_hl;
+-
+-	return XT_CONTINUE;
++	return false;
+ }
+ 
+-static int ttl_tg_check(const struct xt_tgchk_param *par)
++static int hl_mt6_check(const struct xt_mtchk_param *par)
+ {
+-	const struct ipt_TTL_info *info = par->targinfo;
++	const struct ip6t_hl_info *info = par->matchinfo;
+ 
+-	if (info->mode > IPT_TTL_MAXMODE)
+-		return -EINVAL;
+-	if (info->mode != IPT_TTL_SET && info->ttl == 0)
++	if (info->mode > IP6T_HL_GT) {
++		pr_info_ratelimited("Unknown Hop Limit match mode: %d\n", info->mode);
+ 		return -EINVAL;
++	}
++
+ 	return 0;
+ }
+ 
+-static int hl_tg6_check(const struct xt_tgchk_param *par)
++static bool hl_mt6(const struct sk_buff *skb, struct xt_action_param *par)
+ {
+-	const struct ip6t_HL_info *info = par->targinfo;
++	const struct ip6t_hl_info *info = par->matchinfo;
++	const struct ipv6hdr *ip6h = ipv6_hdr(skb);
+ 
+-	if (info->mode > IP6T_HL_MAXMODE)
+-		return -EINVAL;
+-	if (info->mode != IP6T_HL_SET && info->hop_limit == 0)
+-		return -EINVAL;
+-	return 0;
++	switch (info->mode) {
++	case IP6T_HL_EQ:
++		return ip6h->hop_limit == info->hop_limit;
++	case IP6T_HL_NE:
++		return ip6h->hop_limit != info->hop_limit;
++	case IP6T_HL_LT:
++		return ip6h->hop_limit < info->hop_limit;
++	case IP6T_HL_GT:
++		return ip6h->hop_limit > info->hop_limit;
++	}
++
++	return false;
+ }
+ 
+-static struct xt_target hl_tg_reg[] __read_mostly = {
++static struct xt_match hl_mt_reg[] __read_mostly = {
+ 	{
+-		.name       = "TTL",
++		.name       = "ttl",
+ 		.revision   = 0,
+ 		.family     = NFPROTO_IPV4,
+-		.target     = ttl_tg,
+-		.targetsize = sizeof(struct ipt_TTL_info),
+-		.table      = "mangle",
+-		.checkentry = ttl_tg_check,
++		.checkentry = ttl_mt_check,
++		.match      = ttl_mt,
++		.matchsize  = sizeof(struct ipt_ttl_info),
+ 		.me         = THIS_MODULE,
+ 	},
+ 	{
+-		.name       = "HL",
++		.name       = "hl",
+ 		.revision   = 0,
+ 		.family     = NFPROTO_IPV6,
+-		.target     = hl_tg6,
+-		.targetsize = sizeof(struct ip6t_HL_info),
+-		.table      = "mangle",
+-		.checkentry = hl_tg6_check,
++		.checkentry = hl_mt6_check,
++		.match      = hl_mt6,
++		.matchsize  = sizeof(struct ip6t_hl_info),
+ 		.me         = THIS_MODULE,
+ 	},
+ };
+ 
+-static int __init hl_tg_init(void)
++static int __init hl_mt_init(void)
+ {
+-	return xt_register_targets(hl_tg_reg, ARRAY_SIZE(hl_tg_reg));
++	return xt_register_matches(hl_mt_reg, ARRAY_SIZE(hl_mt_reg));
+ }
+ 
+-static void __exit hl_tg_exit(void)
++static void __exit hl_mt_exit(void)
+ {
+-	xt_unregister_targets(hl_tg_reg, ARRAY_SIZE(hl_tg_reg));
++	xt_unregister_matches(hl_mt_reg, ARRAY_SIZE(hl_mt_reg));
+ }
+ 
+-module_init(hl_tg_init);
+-module_exit(hl_tg_exit);
+-MODULE_ALIAS("ipt_TTL");
+-MODULE_ALIAS("ip6t_HL");
++module_init(hl_mt_init);
++module_exit(hl_mt_exit);
+diff --git a/net/netfilter/xt_rateest.c b/net/netfilter/xt_rateest.c
+index 91270d467..7c05b6342 100644
+--- a/net/netfilter/xt_rateest.c
++++ b/net/netfilter/xt_rateest.c
+@@ -5,244 +5,154 @@
+ #include <linux/module.h>
+ #include <linux/skbuff.h>
+ #include <linux/gen_stats.h>
+-#include <linux/jhash.h>
+-#include <linux/rtnetlink.h>
+-#include <linux/random.h>
+-#include <linux/slab.h>
+-#include <net/gen_stats.h>
+-#include <net/netlink.h>
+-#include <net/netns/generic.h>
+ 
+ #include <linux/netfilter/x_tables.h>
+-#include <linux/netfilter/xt_RATEEST.h>
++#include <linux/netfilter/xt_rateest.h>
+ #include <net/netfilter/xt_rateest.h>
+ 
+-#define RATEEST_HSIZE	16
+ 
+-struct xt_rateest_net {
+-	struct mutex hash_lock;
+-	struct hlist_head hash[RATEEST_HSIZE];
+-};
+-
+-static unsigned int xt_rateest_id;
+-
+-static unsigned int jhash_rnd __read_mostly;
+-
+-static unsigned int xt_rateest_hash(const char *name)
+-{
+-	return jhash(name, sizeof_field(struct xt_rateest, name), jhash_rnd) &
+-	       (RATEEST_HSIZE - 1);
+-}
+-
+-static void xt_rateest_hash_insert(struct xt_rateest_net *xn,
+-				   struct xt_rateest *est)
++static bool
++xt_rateest_mt(const struct sk_buff *skb, struct xt_action_param *par)
+ {
+-	unsigned int h;
+-
+-	h = xt_rateest_hash(est->name);
+-	hlist_add_head(&est->list, &xn->hash[h]);
+-}
++	const struct xt_rateest_match_info *info = par->matchinfo;
++	struct gnet_stats_rate_est64 sample = {0};
++	u64 bps1, bps2, pps1, pps2;
++	bool ret = true;
++
++	gen_estimator_read(&info->est1->rate_est, &sample);
++
++	if (info->flags & XT_RATEEST_MATCH_DELTA) {
++		bps1 = info->bps1 >= sample.bps ? info->bps1 - sample.bps : 0;
++		pps1 = info->pps1 >= sample.pps ? info->pps1 - sample.pps : 0;
++	} else {
++		bps1 = sample.bps;
++		pps1 = sample.pps;
++	}
+ 
+-static struct xt_rateest *__xt_rateest_lookup(struct xt_rateest_net *xn,
+-					      const char *name)
+-{
+-	struct xt_rateest *est;
+-	unsigned int h;
+-
+-	h = xt_rateest_hash(name);
+-	hlist_for_each_entry(est, &xn->hash[h], list) {
+-		if (strcmp(est->name, name) == 0) {
+-			est->refcnt++;
+-			return est;
++	if (info->flags & XT_RATEEST_MATCH_ABS) {
++		bps2 = info->bps2;
++		pps2 = info->pps2;
++	} else {
++		gen_estimator_read(&info->est2->rate_est, &sample);
++
++		if (info->flags & XT_RATEEST_MATCH_DELTA) {
++			bps2 = info->bps2 >= sample.bps ? info->bps2 - sample.bps : 0;
++			pps2 = info->pps2 >= sample.pps ? info->pps2 - sample.pps : 0;
++		} else {
++			bps2 = sample.bps;
++			pps2 = sample.pps;
+ 		}
+ 	}
+ 
+-	return NULL;
+-}
+-
+-struct xt_rateest *xt_rateest_lookup(struct net *net, const char *name)
+-{
+-	struct xt_rateest_net *xn = net_generic(net, xt_rateest_id);
+-	struct xt_rateest *est;
++	switch (info->mode) {
++	case XT_RATEEST_MATCH_LT:
++		if (info->flags & XT_RATEEST_MATCH_BPS)
++			ret &= bps1 < bps2;
++		if (info->flags & XT_RATEEST_MATCH_PPS)
++			ret &= pps1 < pps2;
++		break;
++	case XT_RATEEST_MATCH_GT:
++		if (info->flags & XT_RATEEST_MATCH_BPS)
++			ret &= bps1 > bps2;
++		if (info->flags & XT_RATEEST_MATCH_PPS)
++			ret &= pps1 > pps2;
++		break;
++	case XT_RATEEST_MATCH_EQ:
++		if (info->flags & XT_RATEEST_MATCH_BPS)
++			ret &= bps1 == bps2;
++		if (info->flags & XT_RATEEST_MATCH_PPS)
++			ret &= pps1 == pps2;
++		break;
++	}
+ 
+-	mutex_lock(&xn->hash_lock);
+-	est = __xt_rateest_lookup(xn, name);
+-	mutex_unlock(&xn->hash_lock);
+-	return est;
++	ret ^= info->flags & XT_RATEEST_MATCH_INVERT ? true : false;
++	return ret;
+ }
+-EXPORT_SYMBOL_GPL(xt_rateest_lookup);
+ 
+-void xt_rateest_put(struct net *net, struct xt_rateest *est)
++static int xt_rateest_mt_checkentry(const struct xt_mtchk_param *par)
+ {
+-	struct xt_rateest_net *xn = net_generic(net, xt_rateest_id);
+-
+-	mutex_lock(&xn->hash_lock);
+-	if (--est->refcnt == 0) {
+-		hlist_del(&est->list);
+-		gen_kill_estimator(&est->rate_est);
+-		/*
+-		 * gen_estimator est_timer() might access est->lock or bstats,
+-		 * wait a RCU grace period before freeing 'est'
+-		 */
+-		kfree_rcu(est, rcu);
+-	}
+-	mutex_unlock(&xn->hash_lock);
+-}
+-EXPORT_SYMBOL_GPL(xt_rateest_put);
++	struct xt_rateest_match_info *info = par->matchinfo;
++	struct xt_rateest *est1, *est2;
++	int ret = -EINVAL;
+ 
+-static unsigned int
+-xt_rateest_tg(struct sk_buff *skb, const struct xt_action_param *par)
+-{
+-	const struct xt_rateest_target_info *info = par->targinfo;
+-	struct gnet_stats_basic_sync *stats = &info->est->bstats;
++	if (hweight32(info->flags & (XT_RATEEST_MATCH_ABS |
++				     XT_RATEEST_MATCH_REL)) != 1)
++		goto err1;
+ 
+-	spin_lock_bh(&info->est->lock);
+-	u64_stats_add(&stats->bytes, skb->len);
+-	u64_stats_inc(&stats->packets);
+-	spin_unlock_bh(&info->est->lock);
++	if (!(info->flags & (XT_RATEEST_MATCH_BPS | XT_RATEEST_MATCH_PPS)))
++		goto err1;
+ 
+-	return XT_CONTINUE;
+-}
++	switch (info->mode) {
++	case XT_RATEEST_MATCH_EQ:
++	case XT_RATEEST_MATCH_LT:
++	case XT_RATEEST_MATCH_GT:
++		break;
++	default:
++		goto err1;
++	}
+ 
+-static int xt_rateest_tg_checkentry(const struct xt_tgchk_param *par)
+-{
+-	struct xt_rateest_net *xn = net_generic(par->net, xt_rateest_id);
+-	struct xt_rateest_target_info *info = par->targinfo;
+-	struct xt_rateest *est;
+-	struct {
+-		struct nlattr		opt;
+-		struct gnet_estimator	est;
+-	} cfg;
+-	int ret;
+-
+-	if (strnlen(info->name, sizeof(est->name)) >= sizeof(est->name))
++	if (strnlen(info->name1, sizeof(info->name1)) >= sizeof(info->name1))
++		return -ENAMETOOLONG;
++	if (strnlen(info->name2, sizeof(info->name2)) >= sizeof(info->name2))
+ 		return -ENAMETOOLONG;
+ 
+-	net_get_random_once(&jhash_rnd, sizeof(jhash_rnd));
+-
+-	mutex_lock(&xn->hash_lock);
+-	est = __xt_rateest_lookup(xn, info->name);
+-	if (est) {
+-		mutex_unlock(&xn->hash_lock);
+-		/*
+-		 * If estimator parameters are specified, they must match the
+-		 * existing estimator.
+-		 */
+-		if ((!info->interval && !info->ewma_log) ||
+-		    (info->interval != est->params.interval ||
+-		     info->ewma_log != est->params.ewma_log)) {
+-			xt_rateest_put(par->net, est);
+-			return -EINVAL;
+-		}
+-		info->est = est;
+-		return 0;
+-	}
+-
+-	ret = -ENOMEM;
+-	est = kzalloc_obj(*est);
+-	if (!est)
++	ret  = -ENOENT;
++	est1 = xt_rateest_lookup(par->net, info->name1);
++	if (!est1)
+ 		goto err1;
+ 
+-	gnet_stats_basic_sync_init(&est->bstats);
+-	strscpy(est->name, info->name, sizeof(est->name));
+-	spin_lock_init(&est->lock);
+-	est->refcnt		= 1;
+-	est->params.interval	= info->interval;
+-	est->params.ewma_log	= info->ewma_log;
+-
+-	cfg.opt.nla_len		= nla_attr_size(sizeof(cfg.est));
+-	cfg.opt.nla_type	= TCA_STATS_RATE_EST;
+-	cfg.est.interval	= info->interval;
+-	cfg.est.ewma_log	= info->ewma_log;
+-
+-	ret = gen_new_estimator(&est->bstats, NULL, &est->rate_est,
+-				&est->lock, NULL, &cfg.opt);
+-	if (ret < 0)
+-		goto err2;
+-
+-	info->est = est;
+-	xt_rateest_hash_insert(xn, est);
+-	mutex_unlock(&xn->hash_lock);
++	est2 = NULL;
++	if (info->flags & XT_RATEEST_MATCH_REL) {
++		est2 = xt_rateest_lookup(par->net, info->name2);
++		if (!est2)
++			goto err2;
++	}
++
++	info->est1 = est1;
++	info->est2 = est2;
+ 	return 0;
+ 
+ err2:
+-	kfree(est);
++	xt_rateest_put(par->net, est1);
+ err1:
+-	mutex_unlock(&xn->hash_lock);
+ 	return ret;
+ }
+ 
+-static void xt_rateest_tg_destroy(const struct xt_tgdtor_param *par)
+-{
+-	struct xt_rateest_target_info *info = par->targinfo;
+-
+-	xt_rateest_put(par->net, info->est);
+-}
+-
+-static struct xt_target xt_rateest_tg_reg[] __read_mostly = {
+-	{
+-		.name       = "RATEEST",
+-		.revision   = 0,
+-		.family     = NFPROTO_IPV4,
+-		.target     = xt_rateest_tg,
+-		.checkentry = xt_rateest_tg_checkentry,
+-		.destroy    = xt_rateest_tg_destroy,
+-		.targetsize = sizeof(struct xt_rateest_target_info),
+-		.usersize   = offsetof(struct xt_rateest_target_info, est),
+-		.me         = THIS_MODULE,
+-	},
+-#if IS_ENABLED(CONFIG_IP6_NF_IPTABLES)
+-	{
+-		.name       = "RATEEST",
+-		.revision   = 0,
+-		.family     = NFPROTO_IPV6,
+-		.target     = xt_rateest_tg,
+-		.checkentry = xt_rateest_tg_checkentry,
+-		.destroy    = xt_rateest_tg_destroy,
+-		.targetsize = sizeof(struct xt_rateest_target_info),
+-		.usersize   = offsetof(struct xt_rateest_target_info, est),
+-		.me         = THIS_MODULE,
+-	},
+-#endif
+-};
+-
+-static __net_init int xt_rateest_net_init(struct net *net)
++static void xt_rateest_mt_destroy(const struct xt_mtdtor_param *par)
+ {
+-	struct xt_rateest_net *xn = net_generic(net, xt_rateest_id);
+-	int i;
++	struct xt_rateest_match_info *info = par->matchinfo;
+ 
+-	mutex_init(&xn->hash_lock);
+-	for (i = 0; i < ARRAY_SIZE(xn->hash); i++)
+-		INIT_HLIST_HEAD(&xn->hash[i]);
+-	return 0;
++	xt_rateest_put(par->net, info->est1);
++	if (info->est2)
++		xt_rateest_put(par->net, info->est2);
+ }
+ 
+-static struct pernet_operations xt_rateest_net_ops = {
+-	.init = xt_rateest_net_init,
+-	.id   = &xt_rateest_id,
+-	.size = sizeof(struct xt_rateest_net),
++static struct xt_match xt_rateest_mt_reg __read_mostly = {
++	.name       = "rateest",
++	.revision   = 0,
++	.family     = NFPROTO_UNSPEC,
++	.match      = xt_rateest_mt,
++	.checkentry = xt_rateest_mt_checkentry,
++	.destroy    = xt_rateest_mt_destroy,
++	.matchsize  = sizeof(struct xt_rateest_match_info),
++	.usersize   = offsetof(struct xt_rateest_match_info, est1),
++	.me         = THIS_MODULE,
+ };
+ 
+-static int __init xt_rateest_tg_init(void)
++static int __init xt_rateest_mt_init(void)
+ {
+-	int err = register_pernet_subsys(&xt_rateest_net_ops);
+-
+-	if (err)
+-		return err;
+-	return xt_register_targets(xt_rateest_tg_reg, ARRAY_SIZE(xt_rateest_tg_reg));
++	return xt_register_match(&xt_rateest_mt_reg);
+ }
+ 
+-static void __exit xt_rateest_tg_fini(void)
++static void __exit xt_rateest_mt_fini(void)
+ {
+-	xt_unregister_targets(xt_rateest_tg_reg, ARRAY_SIZE(xt_rateest_tg_reg));
+-	unregister_pernet_subsys(&xt_rateest_net_ops);
++	xt_unregister_match(&xt_rateest_mt_reg);
+ }
+ 
+-
+ MODULE_AUTHOR("Patrick McHardy <kaber@trash.net>");
+ MODULE_LICENSE("GPL");
+-MODULE_DESCRIPTION("Xtables: packet rate estimator");
+-MODULE_ALIAS("ipt_RATEEST");
+-MODULE_ALIAS("ip6t_RATEEST");
+-module_init(xt_rateest_tg_init);
+-module_exit(xt_rateest_tg_fini);
++MODULE_DESCRIPTION("xtables rate estimator match");
++MODULE_ALIAS("ipt_rateest");
++MODULE_ALIAS("ip6t_rateest");
++module_init(xt_rateest_mt_init);
++module_exit(xt_rateest_mt_fini);
+diff --git a/net/netfilter/xt_tcpmss.c b/net/netfilter/xt_tcpmss.c
+index 80e1634bc..5f7f97dba 100644
+--- a/net/netfilter/xt_tcpmss.c
++++ b/net/netfilter/xt_tcpmss.c
+@@ -1,346 +1,119 @@
+ // SPDX-License-Identifier: GPL-2.0-only
+-/*
+- * This is a module which is used for setting the MSS option in TCP packets.
+- *
+- * Copyright (C) 2000 Marc Boucher <marc@mbsi.ca>
+- * Copyright (C) 2007 Patrick McHardy <kaber@trash.net>
++
++/* Copyright (C) 2000 Marc Boucher <marc@mbsi.ca>
++ * Portions (C) 2005 by Harald Welte <laforge@netfilter.org>
+  */
+-#define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
++
+ #include <linux/module.h>
+ #include <linux/skbuff.h>
+-#include <linux/ip.h>
+-#include <linux/gfp.h>
+-#include <linux/ipv6.h>
+-#include <linux/tcp.h>
+-#include <net/dst.h>
+-#include <net/flow.h>
+-#include <net/ipv6.h>
+-#include <net/route.h>
+ #include <net/tcp.h>
+ 
++#include <linux/netfilter/xt_tcpmss.h>
++#include <linux/netfilter/x_tables.h>
++
+ #include <linux/netfilter_ipv4/ip_tables.h>
+ #include <linux/netfilter_ipv6/ip6_tables.h>
+-#include <linux/netfilter/x_tables.h>
+-#include <linux/netfilter/xt_tcpudp.h>
+-#include <linux/netfilter/xt_TCPMSS.h>
+ 
+ MODULE_LICENSE("GPL");
+ MODULE_AUTHOR("Marc Boucher <marc@mbsi.ca>");
+-MODULE_DESCRIPTION("Xtables: TCP Maximum Segment Size (MSS) adjustment");
+-MODULE_ALIAS("ipt_TCPMSS");
+-MODULE_ALIAS("ip6t_TCPMSS");
++MODULE_DESCRIPTION("Xtables: TCP MSS match");
++MODULE_ALIAS("ipt_tcpmss");
++MODULE_ALIAS("ip6t_tcpmss");
+ 
+-static inline unsigned int
+-optlen(const u_int8_t *opt, unsigned int offset)
++static bool
++tcpmss_mt(const struct sk_buff *skb, struct xt_action_param *par)
+ {
+-	/* Beware zero-length options: make finite progress */
+-	if (opt[offset] <= TCPOPT_NOP || opt[offset+1] == 0)
+-		return 1;
+-	else
+-		return opt[offset+1];
+-}
+-
+-static u_int32_t tcpmss_reverse_mtu(struct net *net,
+-				    const struct sk_buff *skb,
+-				    unsigned int family)
+-{
+-	struct flowi fl;
+-	struct rtable *rt = NULL;
+-	u_int32_t mtu     = ~0U;
+-
+-	if (family == PF_INET) {
+-		struct flowi4 *fl4 = &fl.u.ip4;
+-		memset(fl4, 0, sizeof(*fl4));
+-		fl4->daddr = ip_hdr(skb)->saddr;
+-	} else {
+-		struct flowi6 *fl6 = &fl.u.ip6;
+-
+-		memset(fl6, 0, sizeof(*fl6));
+-		fl6->daddr = ipv6_hdr(skb)->saddr;
+-	}
+-
+-	nf_route(net, (struct dst_entry **)&rt, &fl, false, family);
+-	if (rt != NULL) {
+-		mtu = dst_mtu(&rt->dst);
+-		dst_release(&rt->dst);
+-	}
+-	return mtu;
+-}
+-
+-static int
+-tcpmss_mangle_packet(struct sk_buff *skb,
+-		     const struct xt_action_param *par,
+-		     unsigned int family,
+-		     unsigned int tcphoff,
+-		     unsigned int minlen)
+-{
+-	const struct xt_tcpmss_info *info = par->targinfo;
+-	struct tcphdr *tcph;
+-	int len, tcp_hdrlen;
+-	unsigned int i;
+-	__be16 oldval;
+-	u16 newmss;
+-	u8 *opt;
+-
+-	/* This is a fragment, no TCP header is available */
+-	if (par->fragoff != 0)
+-		return 0;
+-
+-	if (skb_ensure_writable(skb, skb->len))
+-		return -1;
+-
+-	len = skb->len - tcphoff;
+-	if (len < (int)sizeof(struct tcphdr))
+-		return -1;
+-
+-	tcph = (struct tcphdr *)(skb_network_header(skb) + tcphoff);
+-	tcp_hdrlen = tcph->doff * 4;
+-
+-	if (len < tcp_hdrlen || tcp_hdrlen < sizeof(struct tcphdr))
+-		return -1;
+-
+-	if (info->mss == XT_TCPMSS_CLAMP_PMTU) {
+-		struct net *net = xt_net(par);
+-		unsigned int in_mtu = tcpmss_reverse_mtu(net, skb, family);
+-		unsigned int min_mtu = min(dst_mtu(skb_dst(skb)), in_mtu);
+-
+-		if (min_mtu <= minlen) {
+-			net_err_ratelimited("unknown or invalid path-MTU (%u)\n",
+-					    min_mtu);
+-			return -1;
++	const struct xt_tcpmss_match_info *info = par->matchinfo;
++	const struct tcphdr *th;
++	struct tcphdr _tcph;
++	const u_int8_t *op;
++	u8 _opt[15 * 4 - sizeof(_tcph)];
++	unsigned int i, optlen;
++
++	if (par->fragoff)
++		return false;
++
++	th = skb_header_pointer(skb, par->thoff, sizeof(_tcph), &_tcph);
++	if (th == NULL)
++		goto dropit;
++
++	if (th->doff*4 < sizeof(*th))
++		goto dropit;
++
++	optlen = th->doff*4 - sizeof(*th);
++	if (!optlen)
++		goto out;
++
++	op = skb_header_pointer(skb, par->thoff + sizeof(*th), optlen, _opt);
++	if (op == NULL)
++		goto dropit;
++
++	for (i = 0; i < optlen; ) {
++		if (op[i] == TCPOPT_MSS
++		    && (optlen - i) >= TCPOLEN_MSS
++		    && op[i+1] == TCPOLEN_MSS) {
++			u_int16_t mssval;
++
++			mssval = (op[i+2] << 8) | op[i+3];
++
++			return (mssval >= info->mss_min &&
++				mssval <= info->mss_max) ^ info->invert;
+ 		}
+-		newmss = min_mtu - minlen;
+-	} else
+-		newmss = info->mss;
+-
+-	opt = (u_int8_t *)tcph;
+-	for (i = sizeof(struct tcphdr); i <= tcp_hdrlen - TCPOLEN_MSS; i += optlen(opt, i)) {
+-		if (opt[i] == TCPOPT_MSS && opt[i+1] == TCPOLEN_MSS) {
+-			u_int16_t oldmss;
+-
+-			oldmss = (opt[i+2] << 8) | opt[i+3];
+-
+-			/* Never increase MSS, even when setting it, as
+-			 * doing so results in problems for hosts that rely
+-			 * on MSS being set correctly.
+-			 */
+-			if (oldmss <= newmss)
+-				return 0;
+-
+-			opt[i+2] = (newmss & 0xff00) >> 8;
+-			opt[i+3] = newmss & 0x00ff;
+-
+-			inet_proto_csum_replace2(&tcph->check, skb,
+-						 htons(oldmss), htons(newmss),
+-						 false);
+-			return 0;
+-		}
+-	}
+-
+-	/* There is data after the header so the option can't be added
+-	 * without moving it, and doing so may make the SYN packet
+-	 * itself too large. Accept the packet unmodified instead.
+-	 */
+-	if (len > tcp_hdrlen)
+-		return 0;
+-
+-	/* tcph->doff has 4 bits, do not wrap it to 0 */
+-	if (tcp_hdrlen >= 15 * 4)
+-		return 0;
+-
+-	/*
+-	 * MSS Option not found ?! add it..
+-	 */
+-	if (skb_tailroom(skb) < TCPOLEN_MSS) {
+-		if (pskb_expand_head(skb, 0,
+-				     TCPOLEN_MSS - skb_tailroom(skb),
+-				     GFP_ATOMIC))
+-			return -1;
+-		tcph = (struct tcphdr *)(skb_network_header(skb) + tcphoff);
++		if (op[i] < 2 || i == optlen - 1)
++			i++;
++		else
++			i += op[i+1] ? : 1;
+ 	}
++out:
++	return info->invert;
+ 
+-	skb_put(skb, TCPOLEN_MSS);
+-
+-	/*
+-	 * IPv4: RFC 1122 states "If an MSS option is not received at
+-	 * connection setup, TCP MUST assume a default send MSS of 536".
+-	 * IPv6: RFC 2460 states IPv6 has a minimum MTU of 1280 and a minimum
+-	 * length IPv6 header of 60, ergo the default MSS value is 1220
+-	 * Since no MSS was provided, we must use the default values
+-	 */
+-	if (xt_family(par) == NFPROTO_IPV4)
+-		newmss = min(newmss, (u16)536);
+-	else
+-		newmss = min(newmss, (u16)1220);
+-
+-	opt = (u_int8_t *)tcph + sizeof(struct tcphdr);
+-	memmove(opt + TCPOLEN_MSS, opt, len - sizeof(struct tcphdr));
+-
+-	inet_proto_csum_replace2(&tcph->check, skb,
+-				 htons(len), htons(len + TCPOLEN_MSS), true);
+-	opt[0] = TCPOPT_MSS;
+-	opt[1] = TCPOLEN_MSS;
+-	opt[2] = (newmss & 0xff00) >> 8;
+-	opt[3] = newmss & 0x00ff;
+-
+-	inet_proto_csum_replace4(&tcph->check, skb, 0, *((__be32 *)opt), false);
+-
+-	oldval = ((__be16 *)tcph)[6];
+-	tcph->doff += TCPOLEN_MSS/4;
+-	inet_proto_csum_replace2(&tcph->check, skb,
+-				 oldval, ((__be16 *)tcph)[6], false);
+-	return TCPOLEN_MSS;
+-}
+-
+-static unsigned int
+-tcpmss_tg4(struct sk_buff *skb, const struct xt_action_param *par)
+-{
+-	struct iphdr *iph = ip_hdr(skb);
+-	__be16 newlen;
+-	int ret;
+-
+-	ret = tcpmss_mangle_packet(skb, par,
+-				   PF_INET,
+-				   iph->ihl * 4,
+-				   sizeof(*iph) + sizeof(struct tcphdr));
+-	if (ret < 0)
+-		return NF_DROP;
+-	if (ret > 0) {
+-		iph = ip_hdr(skb);
+-		newlen = htons(ntohs(iph->tot_len) + ret);
+-		csum_replace2(&iph->check, iph->tot_len, newlen);
+-		iph->tot_len = newlen;
+-	}
+-	return XT_CONTINUE;
+-}
+-
+-#if IS_ENABLED(CONFIG_IP6_NF_IPTABLES)
+-static unsigned int
+-tcpmss_tg6(struct sk_buff *skb, const struct xt_action_param *par)
+-{
+-	struct ipv6hdr *ipv6h = ipv6_hdr(skb);
+-	u8 nexthdr;
+-	__be16 frag_off, oldlen, newlen;
+-	int tcphoff;
+-	int ret;
+-
+-	nexthdr = ipv6h->nexthdr;
+-	tcphoff = ipv6_skip_exthdr(skb, sizeof(*ipv6h), &nexthdr, &frag_off);
+-	if (tcphoff < 0)
+-		return NF_DROP;
+-	ret = tcpmss_mangle_packet(skb, par,
+-				   PF_INET6,
+-				   tcphoff,
+-				   sizeof(*ipv6h) + sizeof(struct tcphdr));
+-	if (ret < 0)
+-		return NF_DROP;
+-	if (ret > 0) {
+-		ipv6h = ipv6_hdr(skb);
+-		oldlen = ipv6h->payload_len;
+-		newlen = htons(ntohs(oldlen) + ret);
+-		if (skb->ip_summed == CHECKSUM_COMPLETE)
+-			skb->csum = csum_add(csum_sub(skb->csum, (__force __wsum)oldlen),
+-					     (__force __wsum)newlen);
+-		ipv6h->payload_len = newlen;
+-	}
+-	return XT_CONTINUE;
++dropit:
++	par->hotdrop = true;
++	return false;
+ }
+-#endif
+ 
+-static int tcpmss_tg4_check_hooks(const struct xt_tgchk_param *par)
++static int tcpmss_mt_check(const struct xt_mtchk_param *par)
+ {
+-	const struct xt_tcpmss_info *info = par->targinfo;
++	const struct xt_tcpmss_match_info *info = par->matchinfo;
+ 
+-	if (info->mss == XT_TCPMSS_CLAMP_PMTU &&
+-	    (par->hook_mask & ~((1 << NF_INET_FORWARD) |
+-			   (1 << NF_INET_LOCAL_OUT) |
+-			   (1 << NF_INET_POST_ROUTING))) != 0) {
+-		pr_info_ratelimited("path-MTU clamping only supported in FORWARD, OUTPUT and POSTROUTING hooks\n");
++	if (info->mss_min > info->mss_max)
++		return -EINVAL;
++	if (info->invert > 1)
+ 		return -EINVAL;
+-	}
+ 
+ 	return 0;
+ }
+ 
+-/* Must specify -p tcp --syn */
+-static inline bool find_syn_match(const struct xt_entry_match *m)
+-{
+-	const struct xt_tcp *tcpinfo = (const struct xt_tcp *)m->data;
+-
+-	if (strcmp(m->u.kernel.match->name, "tcp") == 0 &&
+-	    tcpinfo->flg_cmp & TCPHDR_SYN &&
+-	    !(tcpinfo->invflags & XT_TCP_INV_FLAGS))
+-		return true;
+-
+-	return false;
+-}
+-
+-static int tcpmss_tg4_check(const struct xt_tgchk_param *par)
+-{
+-	const struct ipt_entry *e = par->entryinfo;
+-	const struct xt_entry_match *ematch;
+-
+-	if (par->nft_compat)
+-		return 0;
+-
+-	xt_ematch_foreach(ematch, e)
+-		if (find_syn_match(ematch))
+-			return 0;
+-	pr_info_ratelimited("Only works on TCP SYN packets\n");
+-	return -EINVAL;
+-}
+-
+-#if IS_ENABLED(CONFIG_IP6_NF_IPTABLES)
+-static int tcpmss_tg6_check(const struct xt_tgchk_param *par)
+-{
+-	const struct ip6t_entry *e = par->entryinfo;
+-	const struct xt_entry_match *ematch;
+-
+-	if (par->nft_compat)
+-		return 0;
+-
+-	xt_ematch_foreach(ematch, e)
+-		if (find_syn_match(ematch))
+-			return 0;
+-	pr_info_ratelimited("Only works on TCP SYN packets\n");
+-	return -EINVAL;
+-}
+-#endif
+-
+-static struct xt_target tcpmss_tg_reg[] __read_mostly = {
++static struct xt_match tcpmss_mt_reg[] __read_mostly = {
+ 	{
++		.name		= "tcpmss",
+ 		.family		= NFPROTO_IPV4,
+-		.name		= "TCPMSS",
+-		.check_hooks	= tcpmss_tg4_check_hooks,
+-		.checkentry	= tcpmss_tg4_check,
+-		.target		= tcpmss_tg4,
+-		.targetsize	= sizeof(struct xt_tcpmss_info),
++		.checkentry	= tcpmss_mt_check,
++		.match		= tcpmss_mt,
++		.matchsize	= sizeof(struct xt_tcpmss_match_info),
+ 		.proto		= IPPROTO_TCP,
+ 		.me		= THIS_MODULE,
+ 	},
+-#if IS_ENABLED(CONFIG_IP6_NF_IPTABLES)
+ 	{
++		.name		= "tcpmss",
+ 		.family		= NFPROTO_IPV6,
+-		.name		= "TCPMSS",
+-		.check_hooks	= tcpmss_tg4_check_hooks,
+-		.checkentry	= tcpmss_tg6_check,
+-		.target		= tcpmss_tg6,
+-		.targetsize	= sizeof(struct xt_tcpmss_info),
++		.checkentry	= tcpmss_mt_check,
++		.match		= tcpmss_mt,
++		.matchsize	= sizeof(struct xt_tcpmss_match_info),
+ 		.proto		= IPPROTO_TCP,
+ 		.me		= THIS_MODULE,
+ 	},
+-#endif
+ };
+ 
+-static int __init tcpmss_tg_init(void)
++static int __init tcpmss_mt_init(void)
+ {
+-	return xt_register_targets(tcpmss_tg_reg, ARRAY_SIZE(tcpmss_tg_reg));
++	return xt_register_matches(tcpmss_mt_reg, ARRAY_SIZE(tcpmss_mt_reg));
+ }
+ 
+-static void __exit tcpmss_tg_exit(void)
++static void __exit tcpmss_mt_exit(void)
+ {
+-	xt_unregister_targets(tcpmss_tg_reg, ARRAY_SIZE(tcpmss_tg_reg));
++	xt_unregister_matches(tcpmss_mt_reg, ARRAY_SIZE(tcpmss_mt_reg));
+ }
+ 
+-module_init(tcpmss_tg_init);
+-module_exit(tcpmss_tg_exit);
++module_init(tcpmss_mt_init);
++module_exit(tcpmss_mt_exit);
+diff --git a/sound/soc/apple/mca.c b/sound/soc/apple/mca.c
+index be702b294..0b56996fb 100644
+--- a/sound/soc/apple/mca.c
++++ b/sound/soc/apple/mca.c
+@@ -40,6 +40,7 @@
+ #include <sound/pcm_params.h>
+ #include <sound/soc.h>
+ #include <sound/dmaengine_pcm.h>
++#include <linux/soc/apple/sio.h>
+ 
+ #define USE_RXB_FOR_CAPTURE
+ 
+@@ -108,8 +109,24 @@
+ #define REG_RX_SERDES_PORT	0x04
+ 
+ /* Relative to switch base */
+-#define REG_DMA_ADAPTER_A(cl)	(0x8000 * (cl))
+-#define REG_DMA_ADAPTER_B(cl)	(0x8000 * (cl) + 0x4000)
++#define REG_DMA_ADAPTER_A(cl)	(mca_adapter_stride(mca) * (cl))
++#define REG_DMA_ADAPTER_B(cl)	(mca_adapter_stride(mca) * (cl) + mca_adapter_stride(mca) / 2)
++
++struct mca_soc {
++	u32 adapter_stride;
++	bool sio;
++	bool direct;
++	u32 sio_fifo[2];
++	u32 sio_trigger[2];
++};
++
++static const struct mca_soc mca_soc_t8015 = {
++	.adapter_stride = 0x8000,
++	.sio = true,
++	.direct = true,
++	.sio_fifo = { 0xcc, 0x2d0 },
++	.sio_trigger = { 0xac, 0x1e0 },
++};
+ #define DMA_ADAPTER_TX_LSB_PAD	GENMASK(4, 0)
+ #define DMA_ADAPTER_TX_NCHANS	GENMASK(6, 5)
+ #define DMA_ADAPTER_RX_MSB_PAD	GENMASK(12, 8)
+@@ -155,6 +172,8 @@ struct mca_cluster {
+ 
+ struct mca_data {
+ 	struct device *dev;
++	const struct mca_soc *soc;
++	struct apple_sio_dma_config sio_cfg[SNDRV_PCM_STREAM_LAST + 1];
+ 
+ 	__iomem void *switch_base;
+ 
+@@ -165,10 +184,19 @@ struct mca_data {
+ 	/* Mutex for accessing port_clk_driver of foreign clusters */
+ 	struct mutex port_mutex;
+ 
++	int direct_cluster;
++	int direct_port;
++	struct device_link *port_link;
++
+ 	int nclusters;
+ 	struct mca_cluster clusters[] __counted_by(nclusters);
+ };
+ 
++static u32 mca_adapter_stride(struct mca_data *mca)
++{
++	return mca->soc ? mca->soc->adapter_stride : 0x8000;
++}
++
+ static void mca_modify(struct mca_cluster *cl, int regoffset, u32 mask, u32 val)
+ {
+ 	__iomem void *ptr = cl->base + regoffset;
+@@ -267,12 +295,27 @@ static int mca_fe_trigger(struct snd_pcm_substream *substream, int cmd,
+ 	return 0;
+ }
+ 
++static bool mca_direct(struct mca_cluster *cl)
++{
++	return cl->host->soc && cl->host->soc->direct;
++}
++
++static int mca_direct_port(struct mca_cluster *cl)
++{
++	struct mca_data *mca = cl->host;
++
++	return mca->direct_port >= 0 ? mca->direct_port : cl->no;
++}
++
+ static int mca_fe_get_portmask(struct snd_pcm_substream *substream)
+ {
+ 	struct snd_soc_pcm_runtime *fe = snd_soc_substream_to_rtd(substream);
+ 	struct snd_soc_dpcm *dpcm;
+ 	int mask = 0;
+ 
++	if (mca_direct(mca_dai_to_cluster(snd_soc_rtd_to_cpu(fe, 0))))
++		return 1 << mca_direct_port(mca_dai_to_cluster(snd_soc_rtd_to_cpu(fe, 0)));
++
+ 	for_each_dpcm_be(fe, substream->stream, dpcm) {
+ 		int no = mca_dai_to_cluster(snd_soc_rtd_to_cpu(dpcm->be, 0))->no;
+ 
+@@ -385,6 +428,17 @@ static int mca_fe_prepare(struct snd_pcm_substream *substream,
+ 	struct mca_cluster *cl = mca_dai_to_cluster(dai);
+ 	struct mca_data *mca = cl->host;
+ 
++	if (mca_direct(cl) && cl->clk_provider) {
++		if (!mca_fe_clocks_in_use(cl)) {
++			int ret = mca_fe_enable_clocks(cl);
++
++			if (ret < 0)
++				return ret;
++		}
++		cl->clocks_in_use[substream->stream] = true;
++		return 0;
++	}
++
+ 	if (cl->clk_provider)
+ 		return 0;
+ 
+@@ -415,6 +469,15 @@ static int mca_fe_hw_free(struct snd_pcm_substream *substream,
+ {
+ 	struct mca_cluster *cl = mca_dai_to_cluster(dai);
+ 
++	if (mca_direct(cl) && cl->clk_provider) {
++		if (cl->clocks_in_use[substream->stream]) {
++			cl->clocks_in_use[substream->stream] = false;
++			if (!mca_fe_clocks_in_use(cl))
++				mca_fe_disable_clocks(cl);
++		}
++		return 0;
++	}
++
+ 	if (cl->clk_provider)
+ 		return 0;
+ 
+@@ -517,6 +580,23 @@ static int mca_fe_startup(struct snd_pcm_substream *substream,
+ 	struct mca_cluster *cl = mca_dai_to_cluster(dai);
+ 	unsigned int mask, nchannels;
+ 
++	if (mca_direct(cl)) {
++		struct mca_cluster *pc = &cl->host->clusters[mca_direct_port(cl)];
++
++		if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
++			writel_relaxed(PORT_DATA_SEL_TXA(cl->no),
++				       pc->base + REG_PORT_DATA_SEL);
++			mca_modify(pc, REG_PORT_ENABLES, PORT_ENABLES_TX_DATA,
++				   PORT_ENABLES_TX_DATA);
++		}
++		writel_relaxed(FIELD_PREP(PORT_CLOCK_SEL, cl->no + 1),
++			       pc->base + REG_PORT_CLOCK_SEL);
++		mca_modify(pc, REG_PORT_ENABLES, PORT_ENABLES_CLOCKS,
++			   PORT_ENABLES_CLOCKS);
++		scoped_guard(mutex, &cl->host->port_mutex)
++			cl->port_clk_driver = cl->no;
++	}
++
+ 	if (cl->tdm_slots) {
+ 		if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
+ 			mask = cl->tdm_tx_mask;
+@@ -706,6 +786,10 @@ static int mca_fe_hw_params(struct snd_pcm_substream *substream,
+ 		 FIELD_PREP(DMA_ADAPTER_TX_LSB_PAD, pad) |
+ 		 FIELD_PREP(DMA_ADAPTER_RX_MSB_PAD, pad);
+ 
++	if (mca->soc && mca->soc->sio)
++		regval = pad | ((params_channels(params) - 1) << 5) |
++			 (pad << 8) | ((params_channels(params) - 1) << 13);
++
+ #ifndef USE_RXB_FOR_CAPTURE
+ 	writel_relaxed(regval, mca->switch_base + REG_DMA_ADAPTER_A(cl->no));
+ #else
+@@ -752,8 +836,28 @@ static const u64 mca_fe_selectable_formats[] =
+ 	SND_SOC_POSSIBLE_DAIFMT_IB_NF
+ };
+ 
++static void mca_fe_shutdown(struct snd_pcm_substream *substream,
++			    struct snd_soc_dai *dai)
++{
++	struct mca_cluster *cl = mca_dai_to_cluster(dai);
++
++	if (!mca_direct(cl))
++		return;
++	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
++		mca_modify(cl, REG_PORT_ENABLES, PORT_ENABLES_TX_DATA, 0);
++		writel_relaxed(0, cl->base + REG_PORT_DATA_SEL);
++	}
++	if (!mca_fe_clocks_in_use(cl)) {
++		mca_modify(cl, REG_PORT_ENABLES, PORT_ENABLES_CLOCKS, 0);
++		writel_relaxed(0, cl->base + REG_PORT_CLOCK_SEL);
++		scoped_guard(mutex, &cl->host->port_mutex)
++			cl->port_clk_driver = -1;
++	}
++}
++
+ static const struct snd_soc_dai_ops mca_fe_ops = {
+ 	.startup = mca_fe_startup,
++	.shutdown = mca_fe_shutdown,
+ 	.set_fmt = mca_fe_set_fmt,
+ 	.set_bclk_ratio = mca_set_bclk_ratio,
+ 	.set_tdm_slot = mca_fe_set_tdm_slot,
+@@ -999,6 +1103,24 @@ static int mca_hw_params(struct snd_soc_component *component,
+ 		slave_config.src_port_window_size =
+ 			min_t(u32, params_channels(params), 4);
+ 
++	{
++		struct mca_data *mca = snd_soc_component_get_drvdata(component);
++
++		if (mca->soc && mca->soc->sio) {
++			struct apple_sio_dma_config *cfg = &mca->sio_cfg[substream->stream];
++			int dir = substream->stream;
++
++			*cfg = (struct apple_sio_dma_config) {
++				.xfer = params_physical_width(params) == 16 ? 0x21 : 0x22,
++				.timeout = 0,
++				.fifo = mca->soc->sio_fifo[dir],
++				.trigger = mca->soc->sio_trigger[dir],
++			};
++			slave_config.peripheral_config = cfg;
++			slave_config.peripheral_size = sizeof(*cfg);
++		}
++	}
++
+ 	return dmaengine_slave_config(chan, &slave_config);
+ }
+ 
+@@ -1154,7 +1276,18 @@ static void apple_mca_release(struct mca_data *mca)
+ 	reset_control_rearm(mca->rstc);
+ }
+ 
++extern unsigned int ip8_gate;
++static int apple_mca_probe_real(struct platform_device *pdev);
+ static int apple_mca_probe(struct platform_device *pdev)
++{
++	if ((1) && !(ip8_gate & (1u << 6))) {
++		dev_info(&pdev->dev, "ip8: gated (bit 6)\n");
++		return -ENODEV;
++	}
++	return apple_mca_probe_real(pdev);
++}
++
++static int apple_mca_probe_real(struct platform_device *pdev)
+ {
+ 	struct mca_data *mca;
+ 	struct mca_cluster *clusters;
+@@ -1177,7 +1310,16 @@ static int apple_mca_probe(struct platform_device *pdev)
+ 	if (!mca)
+ 		return -ENOMEM;
+ 	mca->dev = &pdev->dev;
++	mca->soc = of_device_get_match_data(&pdev->dev);
+ 	mca->nclusters = nclusters;
++	mca->direct_cluster = -1;
++	mca->direct_port = -1;
++	of_property_read_u32(pdev->dev.of_node, "apple,direct-cluster", (u32 *)&mca->direct_cluster);
++	of_property_read_u32(pdev->dev.of_node, "apple,direct-port", (u32 *)&mca->direct_port);
++	if (mca->direct_cluster >= nclusters)
++		mca->direct_cluster = -1;
++	if (mca->direct_port >= nclusters)
++		mca->direct_port = -1;
+ 	mutex_init(&mca->port_mutex);
+ 	platform_set_drvdata(pdev, mca);
+ 	clusters = mca->clusters;
+@@ -1214,9 +1356,13 @@ static int apple_mca_probe(struct platform_device *pdev)
+ 
+ 	for (i = 0; i < nclusters; i++) {
+ 		struct mca_cluster *cl = &clusters[i];
++		bool fe_first = mca->soc && mca->soc->direct;
++		int dc = mca->direct_cluster >= 0 ? mca->direct_cluster : 0;
++		int fe_slot = i == dc ? 0 : (i < dc ? i + 1 : i);
+ 		struct snd_soc_dai_driver *fe =
+-			&dai_drivers[mca->nclusters + i];
+-		struct snd_soc_dai_driver *be = &dai_drivers[i];
++			&dai_drivers[fe_first ? fe_slot : mca->nclusters + i];
++		struct snd_soc_dai_driver *be =
++			&dai_drivers[fe_first ? mca->nclusters + i : i];
+ 
+ 		cl->host = mca;
+ 		cl->no = i;
+@@ -1292,6 +1438,12 @@ static int apple_mca_probe(struct platform_device *pdev)
+ 		}
+ 	}
+ 
++	if (mca->direct_port >= 0 && mca->direct_port != mca->direct_cluster &&
++	    !IS_ERR_OR_NULL(clusters[mca->direct_port].pd_dev))
++		mca->port_link = device_link_add(&pdev->dev,
++						 clusters[mca->direct_port].pd_dev,
++						 DL_FLAG_STATELESS | DL_FLAG_PM_RUNTIME | DL_FLAG_RPM_ACTIVE);
++
+ 	ret = snd_soc_register_component(&pdev->dev, &mca_component,
+ 					 dai_drivers, nclusters * 2);
+ 	if (ret) {
+@@ -1316,6 +1468,7 @@ static void apple_mca_remove(struct platform_device *pdev)
+ }
+ 
+ static const struct of_device_id apple_mca_of_match[] = {
++	{ .compatible = "apple,t8015-mca", .data = &mca_soc_t8015 },
+ 	{ .compatible = "apple,t8103-mca", },
+ 	{ .compatible = "apple,mca", },
+ 	{}
+diff --git a/sound/soc/codecs/cs35l35.c b/sound/soc/codecs/cs35l35.c
+index b2439ec3c..01ddc4294 100644
+--- a/sound/soc/codecs/cs35l35.c
++++ b/sound/soc/codecs/cs35l35.c
+@@ -713,6 +713,9 @@ static int cs35l35_component_set_sysclk(struct snd_soc_component *component,
+ 	int clksrc;
+ 	int ret = 0;
+ 
++	if (cs35l35->sysclk_from_sclk && clk_id == 0)
++		clk_id = 1;
++
+ 	switch (clk_id) {
+ 	case 0:
+ 		clksrc = CS35L35_CLK_SOURCE_MCLK;
+@@ -1462,7 +1465,18 @@ static const struct reg_sequence cs35l35_errata_patch[] = {
+ 	{ 0x7F, 0x00 },
+ };
+ 
++extern unsigned int ip8_gate;
++static int cs35l35_i2c_probe_real(struct i2c_client *i2c_client);
+ static int cs35l35_i2c_probe(struct i2c_client *i2c_client)
++{
++	if ((1) && !(ip8_gate & (1u << 7))) {
++		dev_info(&i2c_client->dev, "ip8: gated (bit 7)\n");
++		return -ENODEV;
++	}
++	return cs35l35_i2c_probe_real(i2c_client);
++}
++
++static int cs35l35_i2c_probe_real(struct i2c_client *i2c_client)
+ {
+ 	struct cs35l35_private *cs35l35;
+ 	struct device *dev = &i2c_client->dev;
+@@ -1505,6 +1519,8 @@ static int cs35l35_i2c_probe(struct i2c_client *i2c_client)
+ 		if (!pdata)
+ 			return -ENOMEM;
+ 		if (i2c_client->dev.of_node) {
++			cs35l35->sysclk_from_sclk = of_property_read_bool(i2c_client->dev.of_node,
++									  "cirrus,sysclk-from-sclk");
+ 			ret = cs35l35_handle_of_data(i2c_client, pdata);
+ 			if (ret != 0)
+ 				return ret;
+@@ -1554,7 +1570,9 @@ static int cs35l35_i2c_probe(struct i2c_client *i2c_client)
+ 		goto err;
+ 	}
+ 
+-	if (devid != CS35L35_CHIP_ID) {
++	if (devid != CS35L35_CHIP_ID &&
++	    !(of_device_is_compatible(dev->of_node, "apple,cs35l26") &&
++	      (devid & 0xFFF00) == 0x35A00)) {
+ 		dev_err(dev, "CS35L35 Device ID (%X). Expected ID %X\n",
+ 			devid, CS35L35_CHIP_ID);
+ 		ret = -ENODEV;
+@@ -1567,8 +1585,11 @@ static int cs35l35_i2c_probe(struct i2c_client *i2c_client)
+ 		goto err;
+ 	}
+ 
+-	ret = regmap_register_patch(cs35l35->regmap, cs35l35_errata_patch,
+-				    ARRAY_SIZE(cs35l35_errata_patch));
++	if (devid == CS35L35_CHIP_ID)
++		ret = regmap_register_patch(cs35l35->regmap, cs35l35_errata_patch,
++					    ARRAY_SIZE(cs35l35_errata_patch));
++	else
++		ret = 0;
+ 	if (ret < 0) {
+ 		dev_err(dev, "Failed to apply errata patch: %d\n", ret);
+ 		goto err;
+@@ -1634,6 +1655,7 @@ static void cs35l35_i2c_remove(struct i2c_client *i2c_client)
+ 
+ static const struct of_device_id cs35l35_of_match[] = {
+ 	{.compatible = "cirrus,cs35l35"},
++	{.compatible = "apple,cs35l26"},
+ 	{},
+ };
+ MODULE_DEVICE_TABLE(of, cs35l35_of_match);
+diff --git a/sound/soc/codecs/cs35l35.h b/sound/soc/codecs/cs35l35.h
+index 5e4509f41..a632e8636 100644
+--- a/sound/soc/codecs/cs35l35.h
++++ b/sound/soc/codecs/cs35l35.h
+@@ -284,6 +284,7 @@ struct  cs35l35_private {
+ 	bool pdm_mode;
+ 	bool i2s_mode;
+ 	bool clock_consumer;
++	bool sysclk_from_sclk;
+ 	/* GPIO for /RST */
+ 	struct gpio_desc *reset_gpio;
+ 	struct completion pdn_done;
