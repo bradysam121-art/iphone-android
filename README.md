@@ -1,46 +1,84 @@
-# Android 17 on iPhone 8
+# iphone-android
 
-Real Android 17 on an iPhone 8. It runs on the phone itself. It is not an emulator.
+Real Android 17 on old iPhones. It runs on the phone itself. It is not an emulator.
 
-> **Read this first**
-> - Tested on iPhone 8 GSM. Model A1905.
-> - iPhone 8 Plus support is new. It is not tested yet.
-> - **This erases iOS.** You can get iOS back later with a normal restore in Finder.
-> - The phone needs the Mac every time it turns on. You start Android from the Mac over the cable.
-> - You need a Mac and about 40 GB of free space. Apple Silicon and Intel both work. Intel support is new and not fully tested.
+The phone boots with the checkm8 bootrom exploit. A Mac sends Linux and Android to the phone over the cable. iOS is replaced. Nothing is changed inside the phone hardware.
+
+## Contents
+
+- [Supported iPhones](#supported-iphones)
+- [What works](#what-works)
+- [Before you start](#before-you-start)
+- [Install](#install)
+- [Start Android](#start-android)
+- [Help](#help)
+- [Project layout](#project-layout)
+- [How it works](#how-it-works)
+- [Credits](#credits)
+- [License](#license)
+
+## Supported iPhones
+
+| iPhone | Chip | Status |
+| --- | --- | --- |
+| iPhone 8 | A11 | **Works.** Tested on model A1905. |
+| iPhone 8 Plus | A11 | **Works.** Tested by the community. |
+| iPhone X | A11 | **New.** Not tested yet. |
+| iPhone 7 and 7 Plus | A10 | Possible. Not started. |
+| iPhone 6s and 6s Plus and SE (1st generation) | A9 | Possible. Not started. |
+| iPhone 6 and 6 Plus | A8 | Possible. Not started. Only 1 GB of memory. |
+| iPhone 5s | A7 | Possible. Not started. Only 1 GB of memory. Needs another boot tool. |
+| iPhone 4S and 5 and 5c | A5 and A6 | Not possible. These chips are 32-bit. Android 17 needs a 64-bit chip. |
+| iPhone XS and XR and newer | A12 and newer | Not possible. checkm8 does not work on them. |
+
+**Possible** means that checkm8 works on the phone. The project still has to be ported to its chip. Every chip needs its own work.
 
 ## What works
 
+These were checked on iPhone 8 and iPhone 8 Plus.
+
+**Works**
+
 - Touchscreen
 - Wi-Fi
-- Battery and charging
-- Screen brightness
+- Battery status and charging
+- Volume buttons
 - Apps and the web browser
 
-## What does not work yet
+**Does not work yet**
 
 - Sound
-- Fast graphics. There is no GPU driver so the CPU draws everything. That is why it is slow and gets warm.
+- GPU acceleration. The CPU draws everything. So the phone is slow and gets warm.
+- Screen brightness control
+- Home button
 - Bluetooth
 - Calls and mobile data
 - Camera
 
-## How to use this guide
+## Before you start
 
-- Every gray box is **one command**.
-- Copy one box. Paste it into Terminal. Press Return.
+- **This erases iOS.** You can get iOS back later with a normal restore in Finder.
+- The phone needs the Mac every time it turns on. You start Android from the Mac over the cable.
+- You need a Mac with about 40 GB of free space. Apple Silicon and Intel both work. Intel is less tested.
+- You need a Lightning cable. A USB-A cable through an adapter works best.
+
+## Install
+
+You do this only once.
+
+How to read the steps:
+
+- Every gray box is **one command**. Copy one box. Paste it into Terminal. Press Return.
 - Wait until the command ends. Then do the next box.
 - Some commands take a long time. That is normal.
-- Every new Terminal window starts in your home folder. So the first command in a new window is always `cd ~/ip8`.
-- If something stops with an error take a screenshot and open an issue.
+- Every new Terminal window starts in your home folder. So the first command in a new window is always `cd ~/iphone-android`.
+- If a command stops with an error run it again. If it stops again take a screenshot and open an issue.
 
 Terminal is in Applications > Utilities > Terminal.
 
----
+### Step 1. Prepare the Mac
 
-## Step 1. Prepare the Mac
-
-About 30 minutes. You do this only once.
+About 30 minutes.
 
 **1.1** Install Homebrew. Open [brew.sh](https://brew.sh) and follow it. At the end Homebrew shows **Next steps** with a few commands. Run them too. Without them the Mac does not find `brew`.
 
@@ -49,73 +87,66 @@ If Homebrew does not work on your Mac use MacPorts instead. Install it from [mac
 **1.2** Download this project:
 
 ```
-git clone https://github.com/lkjhgcffo/iphone8-android ~/ip8
+git clone https://github.com/lkjhgcffo/iphone-android ~/iphone-android
 ```
 
 **1.3** Go into the project folder:
 
 ```
-cd ~/ip8
+cd ~/iphone-android
 ```
 
 **1.4** Install all tools:
 
 ```
-sh steps/setup-mac.sh
+sh steps/1-setup-mac.sh
 ```
 
-It installs the tools and downloads palera1n and remote_boot. It also makes a small Linux computer inside the Mac. Its name is `ip8`. The build needs it.
+It installs the tools and downloads palera1n and remote_boot. It also makes a small Linux computer inside the Mac. Its name is `iphone-android`. The build needs it.
 
 **1.5** Open System Settings > Privacy & Security. Find **Allow accessories to connect**. Set it to **Always**.
 
----
+### Step 2. Get the Apple files
 
-## Step 2. Get the Apple files
-
-About 3 minutes. These files belong to Apple so they are not in this project. The script takes them from the official iOS 16.7.16 files for iPhone 8 and iPhone 8 Plus.
+About 5 minutes. These files belong to Apple so they are not in this project. The script takes them from the official iOS 16.7.16 files for iPhone 8 and iPhone 8 Plus and iPhone X.
 
 ```
-sh steps/get-apple-files.sh
+sh steps/2-get-apple-files.sh
 ```
 
----
-
-## Step 3. Build Linux and m1n1
+### Step 3. Build Linux and m1n1
 
 About 20 to 60 minutes. On Intel Macs it can take longer. It is faster if other apps are closed.
 
 ```
-sh steps/build.sh
+sh steps/3-build.sh
 ```
 
----
-
-## Step 4. Get Android
+### Step 4. Get Android
 
 About 15 minutes. It downloads Android from Google (1.1 GB) and prepares it for the phone.
 
 ```
-sh steps/get-android.sh
+sh steps/4-get-android.sh
 ```
 
----
+### Step 5. Install Android on the phone
 
-## Step 5. Install Android on the phone
-
-You do this only once. **This erases iOS.**
+**This erases iOS.**
 
 You will use three Terminal windows. We call them A and B and C. A new window opens with Cmd+N.
 
 **5.1 Window A.** Connect the phone to the Mac. Start a small Linux on the phone:
 
 ```
-sh boot/boot.sh linux
+sh start.sh linux
 ```
 
 Then put the phone in DFU mode. The terminal shows a timer:
-- Press Return when it asks.
-- Hold **side + volume down** together.
-- Then let go of **side**. Keep holding **volume down**.
+
+1. Press Return when it asks.
+2. Hold **side + volume down** together.
+3. Then let go of **side**. Keep holding **volume down**.
 
 The phone screen stays black in DFU mode. That is normal. The first time it also downloads some files from Apple.
 
@@ -126,7 +157,7 @@ It worked when the phone screen shows text and stops.
 **5.2 Window B.** Open a new window. This window gives the files to the phone. Leave it open until the end of step 5.
 
 ```
-cd ~/ip8/out
+cd ~/iphone-android/out
 ```
 
 ```
@@ -147,10 +178,10 @@ cat /sys/block/nvme0n1/size
 
 It shows one number. Write it down. This is your **SIZE**.
 
-**5.4 Window A.** Go back to window A. If it is still busy open a new window and type `cd ~/ip8` first. Type this but put your SIZE number instead of `SIZE`:
+**5.4 Window A.** Go back to window A. If it is still busy open a new window and type `cd ~/iphone-android` first. Type this but put your SIZE number instead of `SIZE`:
 
 ```
-limactl shell ip8 sh tools/mkgpt.sh SIZE
+limactl shell iphone-android sh tools/mkgpt.sh SIZE
 ```
 
 The last line says `backup lba` and a number. Write that number down. This is your **LBA**.
@@ -195,67 +226,77 @@ dd if=/tmp/md.img of=/dev/nvme0n1p2 bs=4096 conv=fsync
 sync
 ```
 
-Done. You can close all windows. Only ever write to `nvme0n1` like above. Never write to `nvme0n2` up to `nvme0n7`. They hold the phone's own firmware.
+Done. You can close all windows.
 
----
+> **Warning.** Only ever write to `nvme0n1` like above. Never write to `nvme0n2` up to `nvme0n7`. They hold the phone's own firmware.
 
-## Step 6. Start Android
+## Start Android
 
 Do this every time you want to use the phone.
 
 ```
-cd ~/ip8
+cd ~/iphone-android
 ```
 
-```
-sh boot/boot.sh
-```
+Then run the command for your iPhone:
 
-On iPhone 8 Plus use this one instead:
+| iPhone | Command |
+| --- | --- |
+| iPhone 8 | `sh start.sh` |
+| iPhone 8 Plus | `sh start.sh android-plus` |
+| iPhone X | `sh start.sh android-x` |
 
-```
-sh boot/boot.sh android-plus
-```
+Then do the same DFU buttons as in step 5.1. The first start takes a few minutes because Android prepares its storage.
 
-Then do the same DFU buttons as in 5.1. The first start takes a few minutes because Android prepares its storage.
+Keep Terminal open until it says `Android is ready` or `touch installed`. On iPhone 8 and 8 Plus the first start also sets up the touchscreen by itself.
 
-Keep Terminal open until it says `Android is ready` or `touch installed`. On the first start it sets up the touchscreen by itself.
+### Touchscreen by hand
 
----
+Only for iPhone 8 and 8 Plus. Usually you do not need this. Touch starts a few seconds after the lock screen shows.
 
-## Step 7. Touchscreen by hand
-
-Usually you do not need this. Step 6 sets up the touchscreen by itself. Touch starts a few seconds after the lock screen shows.
-
-If touch does not work after two minutes do this. Android must be running and the cable must be connected.
-
-```
-cd ~/ip8
-```
+If touch does not work after two minutes run this. Android must be running and the cable must be connected.
 
 ```
 sh steps/install-touch.sh
 ```
 
-Touch starts a few seconds later. You do not need to restart the phone. From now on touch works by itself.
-
----
+Touch starts a few seconds later. You do not need to restart the phone.
 
 ## Help
 
-- **DFU never shows up.** Try another cable. USB-A to Lightning through an adapter works best. Some cables do not work in DFU.
-- **Finder says the iPhone needs an update or restore.** Press **Cancel**. Never press Update or Restore unless you want iOS back.
-- **Stuck after `DFU mode device disconnected`.** Unplug the cable from the iPhone and plug it back in.
-- **The screen shows a kernel panic.** Take a photo and open an issue.
-- **A script stopped with an error.** Run the same command again. If it stops again open an issue with a screenshot.
+| Problem | What to do |
+| --- | --- |
+| DFU never shows up | Try another cable. USB-A to Lightning through an adapter works best. Some cables do not work in DFU. |
+| Finder says the iPhone needs an update or restore | Press **Cancel**. Never press Update or Restore unless you want iOS back. |
+| Stuck after `DFU mode device disconnected` | Unplug the cable from the iPhone and plug it back in. |
+| The screen shows a kernel panic | Take a photo and open an issue. |
+| A script stopped with an error | Run the same command again. If it stops again open an issue with a screenshot. |
 
-## Phone shell
+### Phone shell
 
 While Android runs the phone gives the Mac a root shell over the cable. It does not work over Wi-Fi.
 
 ```
 sh tools/phone.sh 'uptime'
 ```
+
+### Updating from iphone8-android
+
+This project was called iphone8-android before. Download it again with step 1.2 and run steps 1 to 4. You do not need step 5 again.
+
+## Project layout
+
+| Folder | What is inside |
+| --- | --- |
+| `start.sh` | Starts Android or Linux on the phone |
+| `steps/` | The install steps. Run them in order. |
+| `boot/` | Boot settings and the m1n1 patch. Builds the files that the Mac sends to the phone. |
+| `kernel/` | The Linux kernel patch and config |
+| `android/` | Files added to Android: the `odm` partition and the boot fstab |
+| `touch/` | `hx-touchd`. The touchscreen driver for iPhone 8 and 8 Plus. |
+| `tools/` | Helper scripts used by the steps |
+
+These folders are made by the steps. They are not part of the project: `apple/` (files from Apple) and `out/` (build results) and `m1n1/` and `remote_boot/`.
 
 ## How it works
 
@@ -264,6 +305,15 @@ sh tools/phone.sh 'uptime'
 3. Linux (Orchard Linux plus the patch in this project) starts Android.
 4. Android is the official Google Cuttlefish build 16968706 with a small `odm` part from this project.
 
-## Licenses
+## Credits
+
+This project is built on the work of these projects:
+
+- [Orchard Linux](https://github.com/OrchardLinux) for the Linux kernel and m1n1 for Apple A-series chips
+- [Hoolock Linux](https://github.com/HoolockLinux) for remote_boot and the recovery ramdisk
+- [palera1n](https://github.com/palera1n/palera1n) for checkm8
+- [Android Open Source Project](https://source.android.com) for Android
+
+## License
 
 The kernel patch and `hx-touchd` are GPL-2.0 like the code they come from. Everything else here is GPL-2.0 too. Apple firmware is not included.

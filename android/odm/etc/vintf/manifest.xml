@@ -1,0 +1,17 @@
+<manifest version="9.0" type="device">
+    <hal format="aidl" override="true">
+        <name>android.hardware.light</name>
+    </hal>
+    <hal format="aidl" override="true">
+        <name>android.hardware.oemlock</name>
+    </hal>
+    <hal format="aidl" override="true">
+        <name>android.hardware.uwb</name>
+    </hal>
+    <hal format="aidl" override="true">
+        <name>android.hardware.threadnetwork</name>
+    </hal>
+    <hal format="aidl" override="true">
+        <name>android.hardware.sensors</name>
+    </hal>
+</manifest>

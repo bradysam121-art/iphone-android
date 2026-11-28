@@ -1739,7 +1739,7 @@ CONFIG_FW_LOADER=y
 CONFIG_FW_LOADER_DEBUG=y
 CONFIG_FW_LOADER_PAGED_BUF=y
 CONFIG_FW_LOADER_SYSFS=y
-CONFIG_EXTRA_FIRMWARE="brcm/brcmfmac4357-pcie.apple,apollok.bin brcm/brcmfmac4357-pcie.apple,apollok.clm_blob brcm/brcmfmac4357-pcie.apple,apollok.txcap_blob brcm/brcmfmac4357-pcie.apple,apolloe.bin brcm/brcmfmac4357-pcie.apple,apolloe.clm_blob brcm/brcmfmac4357-pcie.apple,apolloe.txcap_blob apple/t8015-smartio.bin brcm/brcmfmac4357-pcie.apple,apollok.txt apple/dfrmtfw-d20-c1f5d-3.bin brcm/brcmfmac4357-pcie.apple,pegasusk.bin brcm/brcmfmac4357-pcie.apple,pegasusk.clm_blob brcm/brcmfmac4357-pcie.apple,pegasusk.txcap_blob brcm/brcmfmac4357-pcie.apple,pegasusk.txt brcm/brcmfmac4357-pcie.apple,pegasuse.bin brcm/brcmfmac4357-pcie.apple,pegasuse.clm_blob brcm/brcmfmac4357-pcie.apple,pegasuse.txcap_blob brcm/brcmfmac4357-pcie.apple,pegasuse.txt brcm/brcmfmac4357-pcie.apple,apolloe.txt"
+CONFIG_EXTRA_FIRMWARE="brcm/brcmfmac4357-pcie.apple,apollok.bin brcm/brcmfmac4357-pcie.apple,apollok.clm_blob brcm/brcmfmac4357-pcie.apple,apollok.txcap_blob brcm/brcmfmac4357-pcie.apple,apolloe.bin brcm/brcmfmac4357-pcie.apple,apolloe.clm_blob brcm/brcmfmac4357-pcie.apple,apolloe.txcap_blob apple/t8015-smartio.bin brcm/brcmfmac4357-pcie.apple,apollok.txt apple/dfrmtfw-d20-c1f5d-3.bin brcm/brcmfmac4357-pcie.apple,pegasusk.bin brcm/brcmfmac4357-pcie.apple,pegasusk.clm_blob brcm/brcmfmac4357-pcie.apple,pegasusk.txcap_blob brcm/brcmfmac4357-pcie.apple,pegasusk.txt brcm/brcmfmac4357-pcie.apple,pegasuse.bin brcm/brcmfmac4357-pcie.apple,pegasuse.clm_blob brcm/brcmfmac4357-pcie.apple,pegasuse.txcap_blob brcm/brcmfmac4357-pcie.apple,pegasuse.txt brcm/brcmfmac4357-pcie.apple,apolloe.txt brcm/brcmfmac4357-pcie.apple,herculesk.bin brcm/brcmfmac4357-pcie.apple,herculesk.clm_blob brcm/brcmfmac4357-pcie.apple,herculesk.txcap_blob brcm/brcmfmac4357-pcie.apple,herculesk.txt brcm/brcmfmac4357-pcie.apple,herculese.bin brcm/brcmfmac4357-pcie.apple,herculese.clm_blob brcm/brcmfmac4357-pcie.apple,herculese.txcap_blob brcm/brcmfmac4357-pcie.apple,herculese.txt apple/d221-touch-C1R1FC0,1.bin apple/d221-touch-C1R1FC0,2.bin apple/d221-touch-C1R1FC0,2-W3.bin"
 CONFIG_EXTRA_FIRMWARE_DIR="firmware"
 CONFIG_FW_LOADER_USER_HELPER=y
 CONFIG_FW_LOADER_USER_HELPER_FALLBACK=y
@@ -2349,7 +2349,7 @@ CONFIG_INPUT_TOUCHSCREEN=y
 # CONFIG_TOUCHSCREEN_ADS7846 is not set
 # CONFIG_TOUCHSCREEN_AD7877 is not set
 # CONFIG_TOUCHSCREEN_AD7879 is not set
-# CONFIG_TOUCHSCREEN_APPLE_HIDSPI is not set
+CONFIG_TOUCHSCREEN_APPLE_HIDSPI=y
 CONFIG_TOUCHSCREEN_HX=y
 CONFIG_TOUCHSCREEN_APPLE_Z2=y
 # CONFIG_TOUCHSCREEN_AR1021_I2C is not set
@@ -3805,7 +3805,7 @@ CONFIG_BACKLIGHT_CLASS_DEVICE=y
 # CONFIG_BACKLIGHT_KTZ8866 is not set
 # CONFIG_BACKLIGHT_SY7758 is not set
 # CONFIG_BACKLIGHT_MAX25014 is not set
-# CONFIG_BACKLIGHT_APPLE_DSI is not set
+CONFIG_BACKLIGHT_APPLE_DSI=y
 CONFIG_BACKLIGHT_APPLE_DWI=y
 CONFIG_BACKLIGHT_APPLE_PMIC=y
 # CONFIG_BACKLIGHT_QCOM_WLED is not set
