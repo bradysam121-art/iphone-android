@@ -44,6 +44,8 @@ About 30 minutes. You do this only once.
 
 **1.1** Install Homebrew. Open [brew.sh](https://brew.sh) and follow it. At the end Homebrew shows **Next steps** with a few commands. Run them too. Without them the Mac does not find `brew`.
 
+If Homebrew does not work on your Mac use MacPorts instead. Install it from [macports.org](https://www.macports.org/install.php). Step 1.4 then asks for your Mac password once.
+
 **1.2** Download this project:
 
 ```
@@ -217,11 +219,15 @@ sh boot/boot.sh android-plus
 
 Then do the same DFU buttons as in 5.1. The first start takes a few minutes because Android prepares its storage.
 
+Keep Terminal open until it says `Android is ready` or `touch installed`. On the first start it sets up the touchscreen by itself.
+
 ---
 
-## Step 7. Turn on the touchscreen
+## Step 7. Touchscreen by hand
 
-You do this only once. Android must be running and the cable must be connected.
+Usually you do not need this. Step 6 sets up the touchscreen by itself. Touch starts a few seconds after the lock screen shows.
+
+If touch does not work after two minutes do this. Android must be running and the cable must be connected.
 
 ```
 cd ~/ip8
@@ -231,7 +237,7 @@ cd ~/ip8
 sh steps/install-touch.sh
 ```
 
-Then start Android again like in step 6. You do not need to turn the phone off first. The DFU buttons restart it. From now on touch works by itself.
+Touch starts a few seconds later. You do not need to restart the phone. From now on touch works by itself.
 
 ---
 

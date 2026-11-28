@@ -2,11 +2,29 @@
 set -e
 cd "$(dirname "$0")/.."
 VM=${VM:-ip8}
-B=$(brew --prefix)
-brew install lima git python3 make libirecovery llvm@22 lld@22 rustup blacktop/tap/ipsw
-[ "$(uname -m)" = arm64 ] || brew install qemu
-export PATH=$B/opt/rustup/bin:$PATH
-rustup default stable
+. tools/env.sh
+if [ "$PM" = brew ]; then
+  brew install lima git python3 make libirecovery llvm@22 lld@22 rustup blacktop/tap/ipsw
+  [ "$(uname -m)" = arm64 ] || brew install qemu
+  rustup default stable
+elif [ "$PM" = port ]; then
+  V=
+  for v in 22 21 20 19 18; do
+    if port -q info clang-$v >/dev/null 2>&1 && port -q info lld-$v >/dev/null 2>&1; then V=$v; break; fi
+  done
+  [ -n "$V" ] || { echo "no clang in MacPorts"; exit 1; }
+  sudo port -N install lima libirecovery gmake clang-$V lld-$V
+  [ "$(uname -m)" = arm64 ] || sudo port -N install qemu
+  [ -x "$HOME/.cargo/bin/rustup" ] || curl -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --default-toolchain stable
+  if ! command -v ipsw >/dev/null 2>&1; then
+    mkdir -p bin
+    curl -L https://github.com/blacktop/ipsw/releases/download/v3.1.752/ipsw_3.1.752_macOS_universal.tar.gz | tar xz -C bin ipsw
+  fi
+  . tools/env.sh
+else
+  echo "install Homebrew or MacPorts first"
+  exit 1
+fi
 rustup target add aarch64-unknown-none-softfloat
 mkdir -p out apple
 if [ ! -x palera1n ]; then
