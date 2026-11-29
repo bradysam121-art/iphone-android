@@ -29,9 +29,10 @@ The phone boots with the checkm8 bootrom exploit. A Mac sends Linux and Android 
 | iPhone 6 and 6 Plus | A8 | Possible. Not started. Only 1 GB of memory. |
 | iPhone 5s | A7 | Possible. Not started. Only 1 GB of memory. Needs another boot tool. |
 | iPhone 4S and 5 and 5c | A5 and A6 | Not possible. These chips are 32-bit. Android 17 needs a 64-bit chip. |
-| iPhone XS and XR and newer | A12 and newer | Not possible. checkm8 does not work on them. |
+| iPhone XS and XR and 11 and SE (2nd generation) | A12 and A13 | Possible later. checkm8 does not work on them but the new usbliter8 exploit does. Not started. |
+| iPhone 12 and newer | A14 and newer | Not possible. No boot exploit works on them. |
 
-**Possible** means that checkm8 works on the phone. The project still has to be ported to its chip. Every chip needs its own work.
+**Possible** means that a boot exploit works on the phone. The project still has to be ported to its chip. Every chip needs its own work.
 
 ## What works
 
