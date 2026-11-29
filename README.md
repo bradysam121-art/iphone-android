@@ -311,6 +311,7 @@ Touch starts a few seconds later. You do not need to restart the phone.
 | Stuck after `DFU mode device disconnected` | Unplug the cable from the iPhone and plug it back in. |
 | The screen shows a kernel panic | Take a photo and open an issue. |
 | A script stopped with an error | Run the same command again. If it stops again open an issue with a screenshot. |
+| Android does not finish starting | Start Linux with `sh start.sh linux`. Then run `sh tools/getlogs.sh`. It saves the Android logs to `out/logs.tgz`. Open an issue and attach that file. |
 
 ### Phone shell
 
@@ -319,10 +320,6 @@ While Android runs the phone gives the Mac a root shell over the cable. It does 
 ```
 sh tools/phone.sh 'uptime'
 ```
-
-### Updating from iphone8-android
-
-This project was called iphone8-android before. Download it again with step 1.2 and run steps 1 to 4. You do not need step 5 again.
 
 ## Project layout
 
