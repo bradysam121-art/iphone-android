@@ -19,20 +19,59 @@ The phone boots with the checkm8 bootrom exploit. A Mac sends Linux and Android 
 
 ## Supported iPhones
 
-| iPhone | Chip | Status |
-| --- | --- | --- |
-| iPhone 8 | A11 | **Works.** Tested on model A1905. |
-| iPhone 8 Plus | A11 | **Works.** Tested by the community. |
-| iPhone X | A11 | **New.** Not tested yet. |
-| iPhone 7 and 7 Plus | A10 | Possible. Not started. |
-| iPhone 6s and 6s Plus and SE (1st generation) | A9 | Possible. Not started. |
-| iPhone 6 and 6 Plus | A8 | Possible. Not started. Only 1 GB of memory. |
-| iPhone 5s | A7 | Possible. Not started. Only 1 GB of memory. Needs another boot tool. |
-| iPhone 4S and 5 and 5c | A5 and A6 | Not possible. These chips are 32-bit. Android 17 needs a 64-bit chip. |
-| iPhone XS and XR and 11 and SE (2nd generation) | A12 and A13 | Possible later. checkm8 does not work on them but the new usbliter8 exploit does. Not started. |
-| iPhone 12 and newer | A14 and newer | Not possible. No boot exploit works on them. |
+| iPhone | Chip | Status | Notes |
+| --- | --- | --- | --- |
+| iPhone 8 | A11 | **Supported** | Tested on model A1905. |
+| iPhone 8 Plus | A11 | **Supported** | Tested by the community. |
+| iPhone X | A11 | **Experimental** | Boots to the Android logo but does not finish starting yet. |
+| iPhone 7 | A10 | Possible | Not ported. |
+| iPhone 7 Plus | A10 | Possible | Not ported. |
+| iPhone 6s | A9 | Possible | Not ported. |
+| iPhone 6s Plus | A9 | Possible | Not ported. |
+| iPhone SE (1st generation) | A9 | Possible | Not ported. |
+| iPhone 6 | A8 | Possible | Not ported. Low RAM. |
+| iPhone 6 Plus | A8 | Possible | Not ported. Low RAM. |
+| iPhone 5s | A7 | Possible | Not ported. Low RAM. |
+| iPhone 5 | A6 | Possible | Not ported. Needs a 32-bit build of Android. |
+| iPhone 5c | A6 | Possible | Not ported. Needs a 32-bit build of Android. |
+| iPhone 4S | A5 | Possible | Not ported. Needs a 32-bit build of Android. Low RAM. |
+| iPhone XS | A12 | Possible | Not ported. Needs the usbliter8 boot exploit. |
+| iPhone XS Max | A12 | Possible | Not ported. Needs the usbliter8 boot exploit. |
+| iPhone XR | A12 | Possible | Not ported. Needs the usbliter8 boot exploit. |
+| iPhone 11 | A13 | Possible | Not ported. Needs the usbliter8 boot exploit. |
+| iPhone 11 Pro | A13 | Possible | Not ported. Needs the usbliter8 boot exploit. |
+| iPhone 11 Pro Max | A13 | Possible | Not ported. Needs the usbliter8 boot exploit. |
+| iPhone SE (2nd generation) | A13 | Possible | Not ported. Needs the usbliter8 boot exploit. |
+| iPhone 12 | A14 | Not possible | No boot exploit works on it. |
+| iPhone 12 mini | A14 | Not possible | No boot exploit works on it. |
+| iPhone 12 Pro | A14 | Not possible | No boot exploit works on it. |
+| iPhone 12 Pro Max | A14 | Not possible | No boot exploit works on it. |
+| iPhone 13 | A15 | Not possible | No boot exploit works on it. |
+| iPhone 13 mini | A15 | Not possible | No boot exploit works on it. |
+| iPhone 13 Pro | A15 | Not possible | No boot exploit works on it. |
+| iPhone 13 Pro Max | A15 | Not possible | No boot exploit works on it. |
+| iPhone SE (3rd generation) | A15 | Not possible | No boot exploit works on it. |
+| iPhone 14 | A15 | Not possible | No boot exploit works on it. |
+| iPhone 14 Plus | A15 | Not possible | No boot exploit works on it. |
+| iPhone 14 Pro | A16 | Not possible | No boot exploit works on it. |
+| iPhone 14 Pro Max | A16 | Not possible | No boot exploit works on it. |
+| iPhone 15 | A16 | Not possible | No boot exploit works on it. |
+| iPhone 15 Plus | A16 | Not possible | No boot exploit works on it. |
+| iPhone 15 Pro | A17 Pro | Not possible | No boot exploit works on it. |
+| iPhone 15 Pro Max | A17 Pro | Not possible | No boot exploit works on it. |
+| iPhone 16 | A18 | Not possible | No boot exploit works on it. |
+| iPhone 16 Plus | A18 | Not possible | No boot exploit works on it. |
+| iPhone 16e | A18 | Not possible | No boot exploit works on it. |
+| iPhone 16 Pro | A18 Pro | Not possible | No boot exploit works on it. |
+| iPhone 16 Pro Max | A18 Pro | Not possible | No boot exploit works on it. |
+| iPhone 17 | A19 | Not possible | No boot exploit works on it. |
+| iPhone Air | A19 Pro | Not possible | No boot exploit works on it. |
+| iPhone 17 Pro | A19 Pro | Not possible | No boot exploit works on it. |
+| iPhone 17 Pro Max | A19 Pro | Not possible | No boot exploit works on it. |
 
-**Possible** means that a boot exploit works on the phone. The project still has to be ported to its chip. Every chip needs its own work.
+64-bit iPhones get Android 17. 32-bit iPhones need a 32-bit build of Android.
+
+**Possible** means that a boot exploit works on the phone. **Not ported** means that this project does not support its chip yet.
 
 ## What works
 
