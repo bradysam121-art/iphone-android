@@ -1,5 +1,5 @@
 #!/system/bin/sh
-case "$(cat /proc/device-tree/compatible)" in *d22*) exec sleep 2147483647 ;; esac
+case "$(cat /proc/device-tree/compatible)" in *d20*|*d21*) ;; *) exec sleep 2147483647 ;; esac
 mount -t debugfs none /sys/kernel/debug 2>/dev/null
 v=$(i2cget -fy 0 0x27 0x05)
 i2cset -fy 0 0x27 0x05 $((v | 0x10)) b

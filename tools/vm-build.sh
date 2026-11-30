@@ -22,6 +22,28 @@ cp -r $W/apple/brcm $W/apple/apple firmware/
 make LLVM=1 ARCH=arm64 olddefconfig
 make LLVM=1 ARCH=arm64 -j$(nproc) Image.gz dtbs
 cp arch/arm64/boot/Image.gz arch/arm64/boot/dts/apple/t8015-d20.dtb arch/arm64/boot/dts/apple/t8015-d201.dtb arch/arm64/boot/dts/apple/t8015-d21.dtb arch/arm64/boot/dts/apple/t8015-d211.dtb arch/arm64/boot/dts/apple/t8015-d22.dtb arch/arm64/boot/dts/apple/t8015-d221.dtb $W/out/
+K4=$HOME/linux4k
+[ -d $K4 ] || git -C $K worktree add -f $K4 $C
+cd $K4
+git reset -q --hard
+git clean -fdq
+git apply $W/kernel/orchard-linux.patch
+make LLVM=1 ARCH=arm64 orchard_apple4k_defconfig
+make LLVM=1 ARCH=arm64 mod2yesconfig
+grep -E '=(y|m)$' .config > ../frag4k
+echo 'CONFIG_ARM64_4K_PAGES=y' >> ../frag4k
+echo '# CONFIG_ARM64_16K_PAGES is not set' >> ../frag4k
+echo "CONFIG_EXTRA_FIRMWARE=\"$(tr '\n' ' ' < $W/apple/fw-4k.txt)\"" >> ../frag4k
+cp $W/kernel/config .config
+ARCH=arm64 scripts/kconfig/merge_config.sh -m .config ../frag4k
+rm -rf firmware
+mkdir -p firmware/brcm firmware/apple
+cp $W/apple/brcm4k/* firmware/brcm/
+cp $W/apple/apple/j96-fwstart.z2fw firmware/apple/
+make LLVM=1 ARCH=arm64 olddefconfig
+make LLVM=1 ARCH=arm64 -j$(nproc) Image.gz dtbs
+cp arch/arm64/boot/Image.gz $W/out/Image-4k.gz
+cp arch/arm64/boot/dts/apple/t7000-j96.dtb arch/arm64/boot/dts/apple/t7000-j97.dtb $W/out/
 cd $W/touch
 [ -d mxml-3.1 ] || curl -L https://github.com/michaelrsweet/mxml/releases/download/v3.1/mxml-3.1.tar.gz | tar xz
 if [ "$(uname -m)" = aarch64 ]; then X=; else X=aarch64-linux-gnu-; fi

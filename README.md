@@ -42,36 +42,25 @@ The phone boots with the checkm8 bootrom exploit. A Mac sends Linux and Android 
 | iPhone 11 Pro | A13 | Possible | Not ported. Needs the usbliter8 boot exploit. |
 | iPhone 11 Pro Max | A13 | Possible | Not ported. Needs the usbliter8 boot exploit. |
 | iPhone SE (2nd generation) | A13 | Possible | Not ported. Needs the usbliter8 boot exploit. |
-| iPhone 12 | A14 | Not possible | No boot exploit works on it. |
-| iPhone 12 mini | A14 | Not possible | No boot exploit works on it. |
-| iPhone 12 Pro | A14 | Not possible | No boot exploit works on it. |
-| iPhone 12 Pro Max | A14 | Not possible | No boot exploit works on it. |
-| iPhone 13 | A15 | Not possible | No boot exploit works on it. |
-| iPhone 13 mini | A15 | Not possible | No boot exploit works on it. |
-| iPhone 13 Pro | A15 | Not possible | No boot exploit works on it. |
-| iPhone 13 Pro Max | A15 | Not possible | No boot exploit works on it. |
-| iPhone SE (3rd generation) | A15 | Not possible | No boot exploit works on it. |
-| iPhone 14 | A15 | Not possible | No boot exploit works on it. |
-| iPhone 14 Plus | A15 | Not possible | No boot exploit works on it. |
-| iPhone 14 Pro | A16 | Not possible | No boot exploit works on it. |
-| iPhone 14 Pro Max | A16 | Not possible | No boot exploit works on it. |
-| iPhone 15 | A16 | Not possible | No boot exploit works on it. |
-| iPhone 15 Plus | A16 | Not possible | No boot exploit works on it. |
-| iPhone 15 Pro | A17 Pro | Not possible | No boot exploit works on it. |
-| iPhone 15 Pro Max | A17 Pro | Not possible | No boot exploit works on it. |
-| iPhone 16 | A18 | Not possible | No boot exploit works on it. |
-| iPhone 16 Plus | A18 | Not possible | No boot exploit works on it. |
-| iPhone 16e | A18 | Not possible | No boot exploit works on it. |
-| iPhone 16 Pro | A18 Pro | Not possible | No boot exploit works on it. |
-| iPhone 16 Pro Max | A18 Pro | Not possible | No boot exploit works on it. |
-| iPhone 17 | A19 | Not possible | No boot exploit works on it. |
-| iPhone Air | A19 Pro | Not possible | No boot exploit works on it. |
-| iPhone 17 Pro | A19 Pro | Not possible | No boot exploit works on it. |
-| iPhone 17 Pro Max | A19 Pro | Not possible | No boot exploit works on it. |
+| iPhone 12 and newer | A14 and newer | Not supported | No boot exploit works on them. |
 
 64-bit iPhones get Android 17. 32-bit iPhones need a 32-bit build of Android.
 
 **Possible** means that a boot exploit works on the phone. **Not ported** means that this project does not support its chip yet.
+
+## Supported iPads
+
+| iPad | Chip | Status | Notes |
+| --- | --- | --- | --- |
+| iPad mini 4 | A8 | **Experimental** | Not tested yet. |
+
+The iPad uses the same steps as the iPhone with three changes:
+
+1. In step 5.1 run `sh start.sh linux-mini4` instead of `sh start.sh linux`.
+2. In step 5 write to `asp0n1` instead of `nvme0n1`. The partitions are `asp0n1p2` and `asp0n1p3`. Read the size from `/sys/block/asp0n1/size`.
+3. Start Android with `sh start.sh android-mini4`.
+
+To put the iPad in DFU mode hold **Home + Power**. The Terminal shows the steps.
 
 ## What works
 
@@ -285,6 +274,7 @@ Then run the command for your iPhone:
 | iPhone 8 | `sh start.sh` |
 | iPhone 8 Plus | `sh start.sh android-plus` |
 | iPhone X | `sh start.sh android-x` |
+| iPad mini 4 | `sh start.sh android-mini4` |
 
 Then do the same DFU buttons as in step 5.1. The first start takes a few minutes because Android prepares its storage.
 

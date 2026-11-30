@@ -60,6 +60,12 @@ def hbpp_config(cfg):
 
 mtprops, profile_name, out = sys.argv[1:4]
 prof = plistlib.load(open(mtprops, 'rb'))[profile_name]
+if 'Firmware Config' not in prof:
+    fw = prof['Constructed Firmware']
+    blob = struct.pack('<II', MAGIC, 1) + struct.pack('<II', SEND, len(fw)) + fw
+    open(out, 'wb').write(blob)
+    print(len(blob), 'single blob', len(fw))
+    sys.exit(0)
 cfg = parse_osxml(prof['Firmware Config'].rstrip(b'\0').decode('latin1'))
 assert prof.get('PreconstructedBootloadPacketType') == 'Z2', prof.get('PreconstructedBootloadPacketType')
 packets = prof['Constructed Firmware']

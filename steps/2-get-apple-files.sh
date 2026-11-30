@@ -35,5 +35,28 @@ for b in apollok apolloe pegasusk pegasuse herculesk herculese; do
   cp "$D/$b.txcb" "brcm/brcmfmac4357-pcie.apple,$b.txcap_blob"
   cp "$D/P-${b}_M-GINS_V-u__m-6.1.txt" "brcm/brcmfmac4357-pcie.apple,$b.txt"
 done
+UM=https://updates.cdn-apple.com/2025FallFCS/fullrestores/122-77369/9704B32E-FACF-4595-93E4-E35EDD25E793/iPad_64bit_TouchID_15.8.8_19H422_Restore.ipsw
+mkdir -p ipsw-mini4 brcm4k
+(cd ipsw-mini4 && ipsw extract --remote --files --ranged --pattern 'C-4350__s-C[245]/(P-)?zinfandel|multitouch/J96' -o . $UM)
+python3 "$T/mkz2fw.py" "$(find ipsw-mini4 -name J96.mtprops | head -1)" 'C1F14,4' apple/j96-fwstart.z2fw
+WM=$(dirname "$(dirname "$(find ipsw-mini4 -path '*C-4350__s-C4*' -name zinfandela.trx | head -1)")")
+N=brcm4k/brcmfmac4350c2-pcie.apple
+for s in C2 C4 C5 ''; do
+  D=$WM/C-4350__s-${s:-C4}
+  for b in zinfandela zinfandelb; do
+    t=$b${s:+-$s}
+    cp "$D/$b.trx" "$N,$t.bin"
+    cp "$D/$b.clmb" "$N,$t.clm_blob"
+    cp "$D/$b.txcb" "$N,$t.txcap_blob"
+    for f in "$D"/P-${b}_M-*.txt; do
+      n=$(basename "$f" .txt); m=${n#*_M-}; m=${m%%_V-*}; v=${n#*_V-}; v=${v%%__m-*}; r=${n#*__m-}
+      cp "$f" "$N,$t-$m-$v-$r.txt"
+      cp "$f" "$N,$t-$m-$v.txt"
+      cp "$f" "$N,$t-$m.txt"
+    done
+  done
+done
+(cd brcm4k && ls) | sed 's|^|brcm/|' > fw-4k.txt
+echo apple/j96-fwstart.z2fw >> fw-4k.txt
 ls -l apple brcm D20.mtprops D21.mtprops
 echo "apple files done"

@@ -7,7 +7,7 @@ cd remote_boot || exit 1
 ls cache/RestoreDeviceTree_* >/dev/null 2>&1 || ./remoteboot.sh prep || exit 1
 ./remoteboot.sh boot "../out/$P.macho" ../out/monitor-stub.macho
 cd ..
-case "$P" in android-x) T= ;; android*) T=1 ;; *) exit 0 ;; esac
+case "$P" in android-x|android-mini4) T= ;; android*) T=1 ;; *) exit 0 ;; esac
 [ -x out/hx-touchd ] || exit 0
 echo "waiting for Android"
 i=0
