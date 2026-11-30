@@ -62,7 +62,7 @@ mtprops, profile_name, out = sys.argv[1:4]
 prof = plistlib.load(open(mtprops, 'rb'))[profile_name]
 if 'Firmware Config' not in prof:
     fw = prof['Constructed Firmware']
-    blob = struct.pack('<II', MAGIC, 1) + struct.pack('<II', SEND, len(fw)) + fw
+    blob = struct.pack('<II', MAGIC, 1) + command(CONFIG, struct.pack('<11I', *[0] * 11)) + command(SEND, fw)
     open(out, 'wb').write(blob)
     print(len(blob), 'single blob', len(fw))
     sys.exit(0)

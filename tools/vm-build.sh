@@ -33,6 +33,7 @@ make LLVM=1 ARCH=arm64 mod2yesconfig
 grep -E '=(y|m)$' .config > ../frag4k
 echo 'CONFIG_ARM64_4K_PAGES=y' >> ../frag4k
 echo '# CONFIG_ARM64_16K_PAGES is not set' >> ../frag4k
+echo '# CONFIG_FW_LOADER_USER_HELPER_FALLBACK is not set' >> ../frag4k
 echo "CONFIG_EXTRA_FIRMWARE=\"$(tr '\n' ' ' < $W/apple/fw-4k.txt)\"" >> ../frag4k
 cp $W/kernel/config .config
 ARCH=arm64 scripts/kconfig/merge_config.sh -m .config ../frag4k
