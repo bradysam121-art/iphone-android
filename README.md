@@ -29,12 +29,12 @@ The phone boots with the checkm8 bootrom exploit. A Mac sends Linux and Android 
 | iPhone 6s | A9 | Possible | Not ported. |
 | iPhone 6s Plus | A9 | Possible | Not ported. |
 | iPhone SE (1st generation) | A9 | Possible | Not ported. |
-| iPhone 6 | A8 | Possible | Not ported. Low RAM. |
-| iPhone 6 Plus | A8 | Possible | Not ported. Low RAM. |
-| iPhone 5s | A7 | Possible | Not ported. Low RAM. |
-| iPhone 5 | A6 | Possible | Not ported. Needs a 32-bit build of Android. |
-| iPhone 5c | A6 | Possible | Not ported. Needs a 32-bit build of Android. |
-| iPhone 4S | A5 | Possible | Not ported. Needs a 32-bit build of Android. Low RAM. |
+| iPhone 6 | A8 | Possible | Not ported. It has 1 GB of RAM so Android may be slow. |
+| iPhone 6 Plus | A8 | Possible | Not ported. It has 1 GB of RAM so Android may be slow. |
+| iPhone 5s | A7 | Possible | Not ported. It has 1 GB of RAM so Android may be slow. |
+| iPhone 5 | A6 | Possible | Not ported. Needs a 32-bit build of Android. It has 1 GB of RAM so Android may be slow. |
+| iPhone 5c | A6 | Possible | Not ported. Needs a 32-bit build of Android. It has 1 GB of RAM so Android may be slow. |
+| iPhone 4S | A5 | Possible | Not ported. Needs a 32-bit build of Android. It has 512 MB of RAM so Android may be slow. |
 | iPhone XS | A12 | Possible | Not ported. Needs the usbliter8 boot exploit. |
 | iPhone XS Max | A12 | Possible | Not ported. Needs the usbliter8 boot exploit. |
 | iPhone XR | A12 | Possible | Not ported. Needs the usbliter8 boot exploit. |
@@ -42,11 +42,11 @@ The phone boots with the checkm8 bootrom exploit. A Mac sends Linux and Android 
 | iPhone 11 Pro | A13 | Possible | Not ported. Needs the usbliter8 boot exploit. |
 | iPhone 11 Pro Max | A13 | Possible | Not ported. Needs the usbliter8 boot exploit. |
 | iPhone SE (2nd generation) | A13 | Possible | Not ported. Needs the usbliter8 boot exploit. |
-| iPhone 12 and newer | A14 and newer | Not supported | No boot exploit works on them. |
+| iPhone 12 and newer | A14 and newer | Not possible | No boot exploit works on them. |
 
 64-bit iPhones get Android 17. 32-bit iPhones need a 32-bit build of Android.
 
-**Possible** means that a boot exploit works on the phone. **Not ported** means that this project does not support its chip yet.
+**Possible** means that a boot exploit works on the phone. **Not ported** means that this project does not support its chip yet. **Not possible** means that no boot exploit works on the phone.
 
 ## Supported iPads
 
@@ -90,6 +90,7 @@ These were checked on iPhone 8 and iPhone 8 Plus.
 - The phone needs the Mac every time it turns on. You start Android from the Mac over the cable.
 - You need a Mac with about 40 GB of free space. Apple Silicon and Intel both work. Intel is less tested.
 - You need a Lightning cable. A USB-A cable through an adapter works best.
+- Some antivirus apps can detect palera1n and gaster and irecovery as malware or hack tools. They use the checkm8 bug to start the phone. Do not delete them. Without them Android does not start.
 
 ## Install
 
@@ -280,6 +281,36 @@ Then do the same DFU buttons as in step 5.1. The first start takes a few minutes
 
 Keep Terminal open until it says `Android is ready` or `touch installed`. On iPhone 8 and 8 Plus the first start also sets up the touchscreen by itself.
 
+### Logs
+
+Every start saves its logs by itself. You do not need to do anything. At the end Terminal shows a line like `logs saved: logs/20261203-150000-android-x.zip`. If something went wrong send that zip file.
+
+If Android does not start Terminal says `Android did not start`. Then run this and do the DFU buttons again:
+
+```
+sh start.sh logs
+```
+
+It starts Linux on the phone and copies all logs from the phone storage. Send the zip it shows at the end.
+
+While Android runs you can also save the logs at any time:
+
+```
+sh tools/getlogs.sh
+```
+
+Before the zip is made the scripts hide your user name and MAC addresses and most Wi-Fi names.
+
+### Update
+
+After you download a new version of the project run this once:
+
+```
+sh steps/update.sh
+```
+
+Then run `sh start.sh logs` once. It also copies the new phone files to the phone.
+
 ### Touchscreen by hand
 
 Only for iPhone 8 and 8 Plus. Usually you do not need this. Touch starts a few seconds after the lock screen shows.
@@ -301,7 +332,7 @@ Touch starts a few seconds later. You do not need to restart the phone.
 | Stuck after `DFU mode device disconnected` | Unplug the cable from the iPhone and plug it back in. |
 | The screen shows a kernel panic | Take a photo and open an issue. |
 | A script stopped with an error | Run the same command again. If it stops again open an issue with a screenshot. |
-| Android does not finish starting | Start Linux with `sh start.sh linux`. Then run `sh tools/getlogs.sh`. It saves the Android logs to `out/logs.tgz`. Open an issue and attach that file. |
+| Android does not finish starting | Run `sh start.sh logs` and do the DFU buttons again. Open an issue and attach the zip it shows. |
 
 ### Phone shell
 
@@ -323,7 +354,7 @@ sh tools/phone.sh 'uptime'
 | `touch/` | `hx-touchd`. The touchscreen driver for iPhone 8 and 8 Plus. |
 | `tools/` | Helper scripts used by the steps |
 
-These folders are made by the steps. They are not part of the project: `apple/` (files from Apple) and `out/` (build results) and `m1n1/` and `remote_boot/`.
+These folders are made by the steps. They are not part of the project: `apple/` (files from Apple) and `out/` (build results) and `logs/` (saved logs) and `m1n1/` and `remote_boot/`.
 
 ## How it works
 
