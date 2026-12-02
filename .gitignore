@@ -9,3 +9,5 @@
 /touch/hx-touchd
 *.o
 *.a
+/logs/
+__pycache__/
