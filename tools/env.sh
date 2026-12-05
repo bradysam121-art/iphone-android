@@ -12,8 +12,13 @@ elif [ -x /opt/local/bin/port ]; then
     [ -x "$d/bin/clang" ] && [ -x "$d/bin/ld.lld" ] && LLVM=$d/bin/
   done
   LLD=$LLVM
+elif [ "$(uname -s)" = Linux ]; then
+  PM=linux
+  LLVM=
+  LLD=
 else
   PM=none
 fi
+[ "$PM" = linux ] && PATH=$HOME/.cargo/bin:$PATH
 PATH=$(pwd)/bin:$PATH
 export PATH PM LLVM LLD
