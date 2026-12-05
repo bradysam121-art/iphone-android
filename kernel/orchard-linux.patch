@@ -569,7 +569,7 @@ new file mode 100644
 index 000000000..8bd06daa2
 --- /dev/null
 +++ b/drivers/input/touchscreen/hx-touch.c
-@@ -0,0 +1,1434 @@
+@@ -0,0 +1,1473 @@
 +/*
 + * Driver for multi-touch panels found on Hx SoC-base mobile devices.
 + *
@@ -1991,12 +1991,51 @@ index 000000000..8bd06daa2
 +    { },
 +};
 +
++/*
++ * The control device lives inside hxt, and hxt is devm memory. It must come
++ * off the kernel's misc-device list before that memory is freed. Without a
++ * remove function an unbind left "hx-touch" registered in freed memory; the
++ * bind that followed got the same memory back, failed with -EEXIST, and had
++ * by then re-initialised the list node in place. The list then pointed at
++ * itself and the next open of any misc device looped in misc_open() with
++ * misc_mtx held.
++ *
++ * Unbinding by hand is switched off as well (suppress_bind_attrs). hx-touchd
++ * keeps /dev/hx-touch open for as long as touch works, its file operations
++ * point into hxt, and nothing here revokes them. To power the digitizer
++ * down, close the control device; release does it.
++ */
++static void hx_touch_spi_remove(struct spi_device *spi)
++{
++    struct hx_touch_data *hxt = spi_get_drvdata(spi);
++
++    misc_deregister(&hxt->misc_dev);
++
++    device_remove_file(&spi->dev, &dev_attr_ip8_irqsample);
++    device_remove_file(&spi->dev, &dev_attr_ip8_contacts);
++    device_remove_file(&spi->dev, &dev_attr_ip8_frames);
++    device_remove_file(&spi->dev, &dev_attr_ip8_last);
++    device_remove_file(&spi->dev, &dev_attr_ip8_stats);
++    debugfs_lookup_and_remove("ip8_z2", NULL);
++    debugfs_lookup_and_remove("ip8_rep", NULL);
++    debugfs_lookup_and_remove("ip8_mmio", NULL);
++    ip8_hxt = NULL;
++
++    cancel_delayed_work_sync(&hxt->ip8_poll);
++    cancel_work_sync(&hxt->ip8_sw);
++
++    if(hxt->misc_dev_inuse)
++        dev_warn(&spi->dev, "removed with /dev/hx-touch open: the digitizer is left as it is\n");
++}
++
 +static struct spi_driver hx_touch_spi_driver = {
 +    .driver = {
 +        .name = "hx-touch",
 +        .of_match_table = of_match_ptr(hx_touch_of_match),
++        .suppress_bind_attrs = true,
 +    },
 +    .probe = hx_touch_spi_probe,
++    .remove = hx_touch_spi_remove,
 +};
 +
 +module_spi_driver(hx_touch_spi_driver);
