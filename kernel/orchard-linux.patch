@@ -449,10 +449,10 @@ index e5013b870..338d03047 100644
  	if (!file_priv->master)
  		return -EINVAL;
 diff --git a/drivers/gpu/drm/drm_format_helper.c b/drivers/gpu/drm/drm_format_helper.c
-index 6cddf05c4..763303ef6 100644
+index 6cddf05c4..1b43b5857 100644
 --- a/drivers/gpu/drm/drm_format_helper.c
 +++ b/drivers/gpu/drm/drm_format_helper.c
-@@ -1040,6 +1040,35 @@ void drm_fb_xrgb8888_to_xrgb2101010(struct iosys_map *dst, const unsigned int *d
+@@ -1040,6 +1040,93 @@ void drm_fb_xrgb8888_to_xrgb2101010(struct iosys_map *dst, const unsigned int *d
  }
  EXPORT_SYMBOL(drm_fb_xrgb8888_to_xrgb2101010);
  
@@ -485,6 +485,64 @@ index 6cddf05c4..763303ef6 100644
 +}
 +EXPORT_SYMBOL(drm_fb_abgr8888_to_xrgb2101010);
 +
++static u32 ip8_pixel_abgr8888_to_xbgr2101010(u32 pix)
++{
++	u32 r = pix & 0xff, g = (pix >> 8) & 0xff, b = (pix >> 16) & 0xff;
++
++	r = (r << 2) | (r >> 6);
++	g = (g << 2) | (g >> 6);
++	b = (b << 2) | (b >> 6);
++	return (b << 20) | (g << 10) | r;
++}
++
++static u32 ip8_pixel_xrgb8888_to_xbgr2101010(u32 pix)
++{
++	u32 b = pix & 0xff, g = (pix >> 8) & 0xff, r = (pix >> 16) & 0xff;
++
++	r = (r << 2) | (r >> 6);
++	g = (g << 2) | (g >> 6);
++	b = (b << 2) | (b >> 6);
++	return (b << 20) | (g << 10) | r;
++}
++
++static void ip8_abgr8888_to_xbgr2101010_line(void *dbuf, const void *sbuf, unsigned int pixels)
++{
++	drm_fb_xfrm_line_32to32(dbuf, sbuf, pixels, ip8_pixel_abgr8888_to_xbgr2101010);
++}
++
++static void ip8_xrgb8888_to_xbgr2101010_line(void *dbuf, const void *sbuf, unsigned int pixels)
++{
++	drm_fb_xfrm_line_32to32(dbuf, sbuf, pixels, ip8_pixel_xrgb8888_to_xbgr2101010);
++}
++
++void drm_fb_abgr8888_to_xbgr2101010(struct iosys_map *dst, const unsigned int *dst_pitch,
++				    const struct iosys_map *src, const struct drm_framebuffer *fb,
++				    const struct drm_rect *clip,
++				    struct drm_format_conv_state *state)
++{
++	static const u8 dst_pixsize[DRM_FORMAT_MAX_PLANES] = {
++		4,
++	};
++
++	drm_fb_xfrm(dst, dst_pitch, dst_pixsize, src, fb, clip, false, state,
++		    ip8_abgr8888_to_xbgr2101010_line);
++}
++EXPORT_SYMBOL(drm_fb_abgr8888_to_xbgr2101010);
++
++void drm_fb_xrgb8888_to_xbgr2101010(struct iosys_map *dst, const unsigned int *dst_pitch,
++				    const struct iosys_map *src, const struct drm_framebuffer *fb,
++				    const struct drm_rect *clip,
++				    struct drm_format_conv_state *state)
++{
++	static const u8 dst_pixsize[DRM_FORMAT_MAX_PLANES] = {
++		4,
++	};
++
++	drm_fb_xfrm(dst, dst_pitch, dst_pixsize, src, fb, clip, false, state,
++		    ip8_xrgb8888_to_xbgr2101010_line);
++}
++EXPORT_SYMBOL(drm_fb_xrgb8888_to_xbgr2101010);
++
  static void drm_fb_xrgb8888_to_argb2101010_line(void *dbuf, const void *sbuf, unsigned int pixels)
  {
  	drm_fb_xfrm_line_32to32(dbuf, sbuf, pixels, drm_pixel_xrgb8888_to_argb2101010);
@@ -502,21 +560,41 @@ index 547f2327a..c26e16a2a 100644
  #define DRM_SYSFB_PLANE_FORMAT_MODIFIERS \
  	DRM_FORMAT_MOD_LINEAR, \
 diff --git a/drivers/gpu/drm/sysfb/drm_sysfb_modeset.c b/drivers/gpu/drm/sysfb/drm_sysfb_modeset.c
-index d2de29caf..ff57a03e8 100644
+index d2de29caf..3a0c2b405 100644
 --- a/drivers/gpu/drm/sysfb/drm_sysfb_modeset.c
 +++ b/drivers/gpu/drm/sysfb/drm_sysfb_modeset.c
-@@ -128,6 +128,9 @@ size_t drm_sysfb_build_fourcc_list(struct drm_device *dev,
+@@ -128,6 +128,10 @@ size_t drm_sysfb_build_fourcc_list(struct drm_device *dev,
  	 */
  	static const u32 extra_fourccs[] = {
  		DRM_FORMAT_XRGB8888,
 +		DRM_FORMAT_ARGB8888,
 +		DRM_FORMAT_ABGR8888,
 +		DRM_FORMAT_XBGR8888,
++		DRM_FORMAT_ABGR2101010,
  	};
  	static const size_t extra_nfourccs = ARRAY_SIZE(extra_fourccs);
  
-@@ -202,7 +205,10 @@ static drm_sysfb_blit_func drm_sysfb_get_blit_func(u32 dst_format, u32 src_forma
+@@ -200,9 +204,29 @@ static void drm_sysfb_memcpy(struct iosys_map *dst, const unsigned int *dst_pitc
+ 
+ static drm_sysfb_blit_func drm_sysfb_get_blit_func(u32 dst_format, u32 src_format)
  {
++	static u32 ip8_last_src;
++
++	if (dst_format == DRM_FORMAT_XBGR2101010 && src_format != ip8_last_src) {
++		ip8_last_src = src_format;
++		pr_info("ip8: scanout %p4cc from %p4cc (%s)\n", &dst_format, &src_format,
++			(src_format == DRM_FORMAT_XBGR2101010 || src_format == DRM_FORMAT_ABGR2101010) ?
++			"native, no conversion" : "converted");
++	}
++	if (dst_format == DRM_FORMAT_XBGR2101010) {
++		if (src_format == DRM_FORMAT_XBGR2101010 || src_format == DRM_FORMAT_ABGR2101010)
++			return drm_sysfb_memcpy;
++		if (src_format == DRM_FORMAT_ABGR8888 || src_format == DRM_FORMAT_XBGR8888)
++			return drm_fb_abgr8888_to_xbgr2101010;
++		if (src_format == DRM_FORMAT_XRGB8888 || src_format == DRM_FORMAT_ARGB8888)
++			return drm_fb_xrgb8888_to_xbgr2101010;
++		return NULL;
++	}
  	if (src_format == dst_format) {
  		return drm_sysfb_memcpy;
 -	} else if (src_format == DRM_FORMAT_XRGB8888) {
@@ -528,10 +606,62 @@ index d2de29caf..ff57a03e8 100644
  		case DRM_FORMAT_RGB565:
  			return drm_fb_xrgb8888_to_rgb565;
 diff --git a/drivers/gpu/drm/sysfb/simpledrm.c b/drivers/gpu/drm/sysfb/simpledrm.c
-index 7e45fe44c..ed12691a5 100644
+index 7e45fe44c..9acc528a9 100644
 --- a/drivers/gpu/drm/sysfb/simpledrm.c
 +++ b/drivers/gpu/drm/sysfb/simpledrm.c
-@@ -1022,7 +1022,7 @@ DEFINE_DRM_GEM_FOPS(simpledrm_fops);
+@@ -583,6 +583,42 @@ static int simpledrm_device_attach_genpd(struct simpledrm_device *sdev)
+ #define H9G_ACTIVE_SUBFRAMES		0x1870c
+ #define H9G_EXTRA_SUBFRAMES_WRITE	0x98050
+ 
++static bool ip8_native10 = true;
++module_param(ip8_native10, bool, 0444);
++
++static void simpledrm_ip8_native10(struct simpledrm_device *sdev)
++{
++	struct drm_sysfb_device *sysfb = &sdev->sysfb;
++	void __iomem *gp, *cm, *cmg;
++	u32 v;
++
++	if (!ip8_native10 || !of_machine_is_compatible("apple,t8015") ||
++	    sysfb->fb_format->format != DRM_FORMAT_XRGB2101010)
++		return;
++	gp = ioremap(0x21805001c, 4);
++	cm = ioremap(0x21804602c, 4);
++	if (gp && cm) {
++		v = readl(gp);
++		if (((v >> 13) & 0xff) == 0xe4 && ((v >> 24) & 3) == 3) {
++			writel((v & ~(0xfu << 22)) | (1u << 24), gp);
++			cmg = ioremap(0x218064004, 4);
++			if (cmg) {
++				writel(0, cmg);
++				iounmap(cmg);
++			}
++			writel(0x1000, cm);
++			sysfb->fb_format = drm_format_info(DRM_FORMAT_XBGR2101010);
++			drm_info(&sysfb->dev, "ip8: plane %08x -> %08x (10-bit RGB), CM gamma off, native format XBGR2101010\n", v, (v & ~(0xfu << 22)) | (1u << 24));
++		} else {
++			drm_info(&sysfb->dev, "ip8: unexpected plane format %08x\n", v);
++		}
++	}
++	if (gp)
++		iounmap(gp);
++	if (cm)
++		iounmap(cm);
++}
++
+ static bool simpledrm_h9g_write(struct simpledrm_device *sdev, u16 subframes)
+ {
+ 	u32 value;
+@@ -865,6 +901,8 @@ static struct simpledrm_device *simpledrm_device_create(struct drm_driver *drv,
+ 	sysfb->fb_format = format;
+ 	sysfb->fb_pitch = stride;
+ 	simpledrm_h9g_init(sdev);
++	simpledrm_ip8_native10(sdev);
++	format = sysfb->fb_format;
+ 
+ 	drm_dbg(dev, "display mode={" DRM_MODE_FMT "}\n", DRM_MODE_ARG(&sysfb->fb_mode));
+ 	drm_dbg(dev, "framebuffer format=%p4cc, size=%dx%d, stride=%d byte\n",
+@@ -1022,7 +1060,7 @@ DEFINE_DRM_GEM_FOPS(simpledrm_fops);
  static struct drm_driver simpledrm_driver = {
  	DRM_GEM_SHMEM_DRIVER_OPS,
  	DRM_FBDEV_SHMEM_DRIVER_OPS,
@@ -2965,14 +3095,22 @@ index f53395329..54e79e4ca 100644
  	watchdog_init_timeout(&wdt->wdd, 0, dev);
  	apple_wdt_set_timeout(&wdt->wdd, wdt->wdd.timeout);
 diff --git a/include/drm/drm_format_helper.h b/include/drm/drm_format_helper.h
-index 2b5c1aef8..e183ec536 100644
+index 2b5c1aef8..c6383adbd 100644
 --- a/include/drm/drm_format_helper.h
 +++ b/include/drm/drm_format_helper.h
-@@ -113,6 +113,10 @@ void drm_fb_xrgb8888_to_xbgr8888(struct iosys_map *dst, const unsigned int *dst_
+@@ -113,6 +113,18 @@ void drm_fb_xrgb8888_to_xbgr8888(struct iosys_map *dst, const unsigned int *dst_
  void drm_fb_xrgb8888_to_bgrx8888(struct iosys_map *dst, const unsigned int *dst_pitch,
  				 const struct iosys_map *src, const struct drm_framebuffer *fb,
  				 const struct drm_rect *clip, struct drm_format_conv_state *state);
 +void drm_fb_abgr8888_to_xrgb2101010(struct iosys_map *dst, const unsigned int *dst_pitch,
++				    const struct iosys_map *src, const struct drm_framebuffer *fb,
++				    const struct drm_rect *clip,
++				    struct drm_format_conv_state *state);
++void drm_fb_abgr8888_to_xbgr2101010(struct iosys_map *dst, const unsigned int *dst_pitch,
++				    const struct iosys_map *src, const struct drm_framebuffer *fb,
++				    const struct drm_rect *clip,
++				    struct drm_format_conv_state *state);
++void drm_fb_xrgb8888_to_xbgr2101010(struct iosys_map *dst, const unsigned int *dst_pitch,
 +				    const struct iosys_map *src, const struct drm_framebuffer *fb,
 +				    const struct drm_rect *clip,
 +				    struct drm_format_conv_state *state);

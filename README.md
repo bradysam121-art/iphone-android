@@ -68,6 +68,7 @@ These were checked on iPhone 8 and iPhone 8 Plus.
 
 **Works**
 
+- Screen with correct colors
 - Touchscreen
 - Wi-Fi
 - Battery status and charging
