@@ -2,6 +2,8 @@
 
 Real Android 17 on old iPhones. It runs on the phone itself. It is not an emulator.
 
+<img src="docs/iphone8.jpg" alt="Android 17 on iPhone 8" width="300">
+
 The phone boots with the checkm8 bootrom exploit. A Mac sends Linux and Android to the phone over the cable. iOS is replaced. Nothing is changed inside the phone hardware.
 
 ## Contents
