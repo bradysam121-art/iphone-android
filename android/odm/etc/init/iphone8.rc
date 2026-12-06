@@ -19,3 +19,16 @@ service ip8touch /odm/bin/ip8touch.sh
 
 on post-fs-data
     start ip8touch
+
+on post-fs-data
+    exec u:r:su:s0 root root -- /odm/bin/ip8gbm.sh
+
+service ip8cam /odm/bin/ip8cam.sh
+    user root
+    group root
+    seclabel u:r:su:s0
+    oneshot
+    disabled
+
+on property:sys.boot_completed=1
+    start ip8cam

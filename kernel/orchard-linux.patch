@@ -547,7 +547,7 @@ index 6cddf05c4..1b43b5857 100644
  {
  	drm_fb_xfrm_line_32to32(dbuf, sbuf, pixels, drm_pixel_xrgb8888_to_argb2101010);
 diff --git a/drivers/gpu/drm/sysfb/drm_sysfb_helper.h b/drivers/gpu/drm/sysfb/drm_sysfb_helper.h
-index 547f2327a..c26e16a2a 100644
+index 547f2327a..eda7c6d60 100644
 --- a/drivers/gpu/drm/sysfb/drm_sysfb_helper.h
 +++ b/drivers/gpu/drm/sysfb/drm_sysfb_helper.h
 @@ -120,7 +120,7 @@ int drm_sysfb_plane_helper_get_scanout_buffer(struct drm_plane *plane,
@@ -555,7 +555,7 @@ index 547f2327a..c26e16a2a 100644
  
  #define DRM_SYSFB_PLANE_NFORMATS(_num_native) \
 -	((_num_native) + 1)
-+	((_num_native) + 4)
++	((_num_native) + 5)
  
  #define DRM_SYSFB_PLANE_FORMAT_MODIFIERS \
  	DRM_FORMAT_MOD_LINEAR, \

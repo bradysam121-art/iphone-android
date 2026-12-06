@@ -66,6 +66,9 @@ while [ $i -lt 120 ]; do
     else
       sh steps/install-touch.sh && echo "touch installed"
     fi
+    if [ -n "$T" ] && ! sh tools/phone.sh 'test -f /data/ip8cam/ispprobe.ko && echo C$((1+1))' 2>/dev/null | grep -q C2; then
+      sh steps/install-camera.sh && echo "camera installed"
+    fi
     sleep 20
     sh tools/getlogs.sh 30
     exit 0

@@ -17,6 +17,10 @@ cd ../ipsw-x
 ipsw extract --remote --files --ranged --pattern 'C-4357' -o . $UX
 ipsw extract --remote --pattern 'D221_Multitouch.im4p' -o . $UX
 cd ..
+(cd ipsw && ipsw extract --remote --pattern adc-nike -o . $U)
+(cd ipsw-plus && ipsw extract --remote --pattern adc-nike -o . $UP)
+ipsw img4 im4p extract -o isp-t8015-d20.bin "$(find ipsw -name adc-nike-d20.im4p | head -1)"
+ipsw img4 im4p extract -o isp-t8015-d21.bin "$(find ipsw-plus -name adc-nike-d21.im4p | head -1)"
 KC=$(find ipsw -name 'kernelcache.release.iPhone10,1_4' | head -1)
 python3 "$T/kext_sect.py" "$KC" fffffff0053f0840 __DATA __firmware apple/t8015-smartio.bin
 python3 "$T/mkz2fw.py" "$(find ipsw -name D20.mtprops | head -1)" 'C1F5D,3' apple/dfrmtfw-d20-c1f5d-3.bin

@@ -10,6 +10,7 @@ The phone boots with the checkm8 bootrom exploit. A Mac sends Linux and Android 
 
 - [Supported iPhones](#supported-iphones)
 - [What works](#what-works)
+- [Camera and flashlight](#camera-and-flashlight)
 - [Before you start](#before-you-start)
 - [Install](#install)
 - [Start Android](#start-android)
@@ -50,11 +51,27 @@ The phone boots with the checkm8 bootrom exploit. A Mac sends Linux and Android 
 
 **Possible** means that a boot exploit works on the phone. **Not ported** means that this project does not support its chip yet. **Not possible** means that no boot exploit works on the phone.
 
+## Camera and flashlight
+
+**Camera.** Open the Camera app. It uses the front camera.
+
+**Flashlight on and off.**
+
+1. Swipe down from the top of the screen. You see Wi-Fi and Cast and Modes and Wallet and your notifications. The flashlight is not there yet.
+2. Swipe down one more time. Now the full menu opens.
+3. Tap **Flashlight**.
+
+**Flashlight brightness.**
+
+1. Open the full menu the same way.
+2. Touch and hold **Flashlight**.
+3. Move the slider. Left is dim. Right is bright.
+
 ## Supported iPads
 
 | iPad | Chip | Status | Notes |
 | --- | --- | --- | --- |
-| iPad mini 4 | A8 | **Experimental** | Not tested yet. |
+| iPad mini 4 | A8 | **Experimental** | Linux starts. Android does not start yet. |
 
 The iPad uses the same steps as the iPhone with three changes:
 
@@ -66,26 +83,31 @@ To put the iPad in DFU mode hold **Home + Power**. The Terminal shows the steps.
 
 ## What works
 
-These were checked on iPhone 8 and iPhone 8 Plus.
+| Feature | iPhone 8 | iPhone 8 Plus | iPhone X | iPad mini 4 |
+| --- | --- | --- | --- | --- |
+| Linux starts | Yes | Yes | Yes | Yes |
+| Android starts | Yes | Yes | Stops at the Android logo | No |
+| Screen | Yes | Yes | Logo only | Linux text only |
+| Correct screen colors | Yes | Should work. Not tested yet. | Not tested | - |
+| Touchscreen | Yes | Yes | - | - |
+| Wi-Fi | Yes | Yes | - | - |
+| Volume buttons | Yes | Yes | - | - |
+| Apps and the web browser | Yes | Yes | - | - |
+| Front camera | Yes | Should work. Not tested yet. | - | - |
+| Flashlight | Yes | Should work. Not tested yet. | - | - |
+| Battery percent | No. Android shows a fixed value. | No | - | - |
+| Charging | No | No | - | - |
+| Sound | No | No | - | - |
+| GPU acceleration | No. The CPU draws everything. | No | - | - |
+| Screen brightness | No | No | - | - |
+| Home button | No | No | - | - |
+| Bluetooth | No | No | - | - |
+| Calls and mobile data | No | No | - | - |
+| Rear camera | No | No | - | - |
 
-**Works**
+**Yes** means it works. **No** means it does not work yet. **-** means Android does not get that far on this device yet.
 
-- Screen with correct colors
-- Touchscreen
-- Wi-Fi
-- Battery status and charging
-- Volume buttons
-- Apps and the web browser
-
-**Does not work yet**
-
-- Sound
-- GPU acceleration. The CPU draws everything. So the phone is slow and gets warm.
-- Screen brightness control
-- Home button
-- Bluetooth
-- Calls and mobile data
-- Camera
+Without GPU acceleration the phone is slow and gets warm.
 
 ## Before you start
 
@@ -314,6 +336,14 @@ sh steps/update.sh
 
 Then run `sh start.sh logs` once. It also copies the new phone files to the phone.
 
+### Camera by hand
+
+The first start of Android also sets up the front camera and the flashlight. If they do not show up run this. Android must be running and the cable must be connected. Then restart Android.
+
+```
+sh steps/install-camera.sh
+```
+
 ### Touchscreen by hand
 
 Only for iPhone 8 and 8 Plus. Usually you do not need this. Touch starts a few seconds after the lock screen shows.
@@ -355,16 +385,27 @@ sh tools/phone.sh 'uptime'
 | `kernel/` | The Linux kernel patch and config |
 | `android/` | Files added to Android: the `odm` partition and the boot fstab |
 | `touch/` | `hx-touchd`. The touchscreen driver for iPhone 8 and 8 Plus. |
+| `camera/` | The camera and flashlight driver and the small patches for the Android camera files |
 | `tools/` | Helper scripts used by the steps |
 
 These folders are made by the steps. They are not part of the project: `apple/` (files from Apple) and `out/` (build results) and `logs/` (saved logs) and `m1n1/` and `remote_boot/`.
 
 ## How it works
 
-1. checkm8 lets the Mac send its own code to the phone.
-2. m1n1 starts Linux.
-3. Linux (Orchard Linux plus the patch in this project) starts Android.
-4. Android is the official Google Cuttlefish build 16968706 with a small `odm` part from this project.
+```mermaid
+flowchart TD
+    A["Mac: start.sh"] -->|USB cable| B["checkm8 bootrom exploit"]
+    B --> C["m1n1 boot loader"]
+    C --> D["Linux kernel<br/>Orchard Linux plus the patch in this project<br/>screen / touch / Wi-Fi / storage / camera drivers"]
+    D --> E["Android 17<br/>official Google Cuttlefish build 16968706<br/>plus the small odm part from this project"]
+    E --> F["Apps<br/>the CPU draws the screen"]
+```
+
+1. The phone waits in DFU mode. The Mac uses checkm8 to run its own code on the phone.
+2. The Mac sends m1n1 and Linux over the cable. This happens on every boot.
+3. m1n1 starts Linux. Linux has the drivers for the iPhone hardware.
+4. Linux starts Android from the phone storage. Step 5 of the install puts Android there.
+5. iOS is replaced. Nothing is changed inside the phone hardware.
 
 ## Credits
 

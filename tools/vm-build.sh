@@ -22,6 +22,12 @@ cp -r $W/apple/brcm $W/apple/apple firmware/
 make LLVM=1 ARCH=arm64 olddefconfig
 make LLVM=1 ARCH=arm64 -j$(nproc) Image.gz dtbs
 cp arch/arm64/boot/Image.gz arch/arm64/boot/dts/apple/t8015-d20.dtb arch/arm64/boot/dts/apple/t8015-d201.dtb arch/arm64/boot/dts/apple/t8015-d21.dtb arch/arm64/boot/dts/apple/t8015-d211.dtb arch/arm64/boot/dts/apple/t8015-d22.dtb arch/arm64/boot/dts/apple/t8015-d221.dtb $W/out/
+make LLVM=1 ARCH=arm64 -j$(nproc) modules
+rm -rf $HOME/ip8cam
+mkdir $HOME/ip8cam
+cp $W/camera/Kbuild $W/camera/*.c $HOME/ip8cam/
+make LLVM=1 ARCH=arm64 M=$HOME/ip8cam modules
+llvm-strip --strip-debug -o $W/out/ispprobe.ko $HOME/ip8cam/ispprobe.ko
 K4=$HOME/linux4k
 [ -d $K4 ] || git -C $K worktree add -f $K4 $C
 cd $K4
