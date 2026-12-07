@@ -6,8 +6,26 @@ Real Android 17 on old iPhones. It runs on the phone itself. It is not an emulat
 
 The phone boots with the checkm8 bootrom exploit. A Mac sends Linux and Android to the phone over the cable. iOS is replaced. Nothing is changed inside the phone hardware.
 
+## How it works
+
+```mermaid
+flowchart TD
+    A["Mac: start.sh"] -->|USB cable| B["checkm8 bootrom exploit"]
+    B --> C["m1n1 boot loader"]
+    C --> D["Linux kernel<br/>Orchard Linux plus the patch in this project<br/>screen / touch / Wi-Fi / storage / camera drivers"]
+    D --> E["Android 17<br/>official Google Cuttlefish build 16968706<br/>plus the small odm part from this project"]
+    E --> F["Apps<br/>the CPU draws the screen"]
+```
+
+1. The phone waits in DFU mode. The Mac uses checkm8 to run its own code on the phone.
+2. The Mac sends m1n1 and Linux over the cable. This happens on every boot.
+3. m1n1 starts Linux. Linux has the drivers for the iPhone hardware.
+4. Linux starts Android from the phone storage. Step 5 of the install puts Android there.
+5. iOS is replaced. Nothing is changed inside the phone hardware.
+
 ## Contents
 
+- [How it works](#how-it-works)
 - [Supported iPhones](#supported-iphones)
 - [What works](#what-works)
 - [Camera and flashlight](#camera-and-flashlight)
@@ -16,7 +34,6 @@ The phone boots with the checkm8 bootrom exploit. A Mac sends Linux and Android 
 - [Start Android](#start-android)
 - [Help](#help)
 - [Project layout](#project-layout)
-- [How it works](#how-it-works)
 - [Credits](#credits)
 - [License](#license)
 
@@ -96,7 +113,7 @@ To put the iPad in DFU mode hold **Home + Power**. The Terminal shows the steps.
 | Front camera | Yes | Should work. Not tested yet. | - | - |
 | Flashlight | Yes | Should work. Not tested yet. | - | - |
 | Battery percent | Yes | Should work. Not tested yet. | - | - |
-| Charging | No | No | - | - |
+| Charging | Yes. Tested near full on a Mac cable. | Should work. Not tested yet. | - | - |
 | Sound | No | No | - | - |
 | GPU acceleration | No. The CPU draws everything. | No | - | - |
 | Screen brightness | No | No | - | - |
@@ -398,23 +415,6 @@ sh tools/phone.sh 'uptime'
 | `tools/` | Helper scripts used by the steps |
 
 These folders are made by the steps. They are not part of the project: `apple/` (files from Apple) and `out/` (build results) and `logs/` (saved logs) and `m1n1/` and `remote_boot/`.
-
-## How it works
-
-```mermaid
-flowchart TD
-    A["Mac: start.sh"] -->|USB cable| B["checkm8 bootrom exploit"]
-    B --> C["m1n1 boot loader"]
-    C --> D["Linux kernel<br/>Orchard Linux plus the patch in this project<br/>screen / touch / Wi-Fi / storage / camera drivers"]
-    D --> E["Android 17<br/>official Google Cuttlefish build 16968706<br/>plus the small odm part from this project"]
-    E --> F["Apps<br/>the CPU draws the screen"]
-```
-
-1. The phone waits in DFU mode. The Mac uses checkm8 to run its own code on the phone.
-2. The Mac sends m1n1 and Linux over the cable. This happens on every boot.
-3. m1n1 starts Linux. Linux has the drivers for the iPhone hardware.
-4. Linux starts Android from the phone storage. Step 5 of the install puts Android there.
-5. iOS is replaced. Nothing is changed inside the phone hardware.
 
 ## Credits
 
