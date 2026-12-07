@@ -1,6 +1,7 @@
 #!/bin/sh
 P=${1:-android}
 cd "$(dirname "$0")" || exit 1
+. tools/host.sh
 if [ -z "$IA_LOG" ]; then
   if [ "$P" = logs ]; then
     case "$(cat logs/last 2>/dev/null)" in *mini4) P=logs-mini4 ;; esac
@@ -8,7 +9,7 @@ if [ -z "$IA_LOG" ]; then
   IA_LOG=logs/$(date +%Y%m%d-%H%M%S)-$P
   export IA_LOG
   mkdir -p "$IA_LOG"
-  script -q "$IA_LOG/start.txt" sh start.sh "$P"
+  host_record "$IA_LOG/start.txt" sh start.sh "$P"
   sh tools/logpack.sh "$IA_LOG"
   exit
 fi
@@ -22,12 +23,11 @@ case "$P" in
 esac
 {
   date
-  sw_vers
-  uname -m
+  host_describe
   cksum "out/$M.macho" out/monitor-stub.macho
-  ioreg -p IOUSB -w0
+  host_usb_list
 } > "$L/mac.txt" 2>&1
-ioreg -p IOUSB -w0 | grep -q "DFU Mode" || PALERA1N_BYPASS_PASSCODE_CHECK=1 ./palera1n -D || exit 1
+host_has_dfu || PALERA1N_BYPASS_PASSCODE_CHECK=1 ./palera1n -D || exit 1
 cd remote_boot || exit 1
 ls cache/RestoreDeviceTree_* >/dev/null 2>&1 || ./remoteboot.sh prep || exit 1
 ./remoteboot.sh boot "../out/$M.macho" ../out/monitor-stub.macho
@@ -77,7 +77,7 @@ while [ $i -lt 120 ]; do
     exit 0
   fi
 done
-ioreg -p IOUSB -w0 > "$L/usb-end.txt" 2>&1
+host_usb_list > "$L/usb-end.txt" 2>&1
 if [ -n "$U" ]; then
   sh tools/getlogs.sh 30
 fi
