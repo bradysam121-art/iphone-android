@@ -27,6 +27,7 @@ flowchart TD
 
 - [How it works](#how-it-works)
 - [Supported iPhones](#supported-iphones)
+- [Supported iPads](#supported-ipads)
 - [What works](#what-works)
 - [Camera and flashlight](#camera-and-flashlight)
 - [Before you start](#before-you-start)
@@ -67,22 +68,6 @@ flowchart TD
 64-bit iPhones get Android 17. 32-bit iPhones need a 32-bit build of Android.
 
 **Possible** means that a boot exploit works on the phone. **Not ported** means that this project does not support its chip yet. **Not possible** means that no boot exploit works on the phone.
-
-## Camera and flashlight
-
-**Camera.** Open the Camera app. It uses the front camera.
-
-**Flashlight on and off.**
-
-1. Swipe down from the top of the screen. You see Wi-Fi and Cast and Modes and Wallet and your notifications. The flashlight is not there yet.
-2. Swipe down one more time. Now the full menu opens.
-3. Tap **Flashlight**.
-
-**Flashlight brightness.**
-
-1. Open the full menu the same way.
-2. Touch and hold **Flashlight**.
-3. Move the slider. Left is dim. Right is bright.
 
 ## Supported iPads
 
@@ -125,6 +110,22 @@ To put the iPad in DFU mode hold **Home + Power**. The Terminal shows the steps.
 **Yes** means it works. **No** means it does not work yet. **-** means Android does not get that far on this device yet.
 
 Without GPU acceleration the phone is slow and gets warm.
+
+## Camera and flashlight
+
+**Camera.** Open the Camera app. It uses the front camera.
+
+**Flashlight on and off.**
+
+1. Swipe down from the top of the screen. You see Wi-Fi and Cast and Modes and Wallet and your notifications. The flashlight is not there yet.
+2. Swipe down one more time. Now the full menu opens.
+3. Tap **Flashlight**.
+
+**Flashlight brightness.**
+
+1. Open the full menu the same way.
+2. Touch and hold **Flashlight**.
+3. Move the slider. Left is dim. Right is bright.
 
 ## Before you start
 
@@ -321,7 +322,7 @@ Then run the command for your iPhone:
 
 Then do the same DFU buttons as in step 5.1. The first start takes a few minutes because Android prepares its storage.
 
-Keep Terminal open until it says `Android is ready` or `touch installed`. On iPhone 8 and 8 Plus the first start also sets up the touchscreen by itself.
+Keep Terminal open until it says `logs saved`. The first start also sets up the touchscreen and the camera and the real battery percent by itself.
 
 ### Logs
 
@@ -345,13 +346,29 @@ Before the zip is made the scripts hide your user name and MAC addresses and mos
 
 ### Update
 
-After you download a new version of the project run this once:
+To get the newest version run these one by one:
+
+```
+cd ~/iphone-android
+```
+
+```
+git pull
+```
+
+```
+sh steps/2-get-apple-files.sh
+```
+
+```
+sh steps/3-build.sh
+```
 
 ```
 sh steps/update.sh
 ```
 
-Then run `sh start.sh logs` once. It also copies the new phone files to the phone.
+Then run `sh start.sh logs` once and do the DFU buttons. It copies the new phone files to the phone. After that start Android as usual.
 
 ### Camera by hand
 
