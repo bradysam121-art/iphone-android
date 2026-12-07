@@ -1,7 +1,9 @@
 #!/bin/sh
 set -e
 W=$(pwd)
-K=$HOME/linux
+# where the kernel trees go: the VM's home on a Mac, IA_BUILD on Linux
+H=${IA_BUILD:-$HOME}
+K=$H/linux
 C=b182e732cf6a2b6771200a205a8675d57df1f3f3
 if [ ! -d $K/.git ]; then
   git init -q $K
@@ -23,12 +25,12 @@ make LLVM=1 ARCH=arm64 olddefconfig
 make LLVM=1 ARCH=arm64 -j$(nproc) Image.gz dtbs
 cp arch/arm64/boot/Image.gz arch/arm64/boot/dts/apple/t8015-d20.dtb arch/arm64/boot/dts/apple/t8015-d201.dtb arch/arm64/boot/dts/apple/t8015-d21.dtb arch/arm64/boot/dts/apple/t8015-d211.dtb arch/arm64/boot/dts/apple/t8015-d22.dtb arch/arm64/boot/dts/apple/t8015-d221.dtb $W/out/
 make LLVM=1 ARCH=arm64 -j$(nproc) modules
-rm -rf $HOME/ip8cam
-mkdir $HOME/ip8cam
-cp $W/camera/Kbuild $W/camera/*.c $HOME/ip8cam/
-make LLVM=1 ARCH=arm64 M=$HOME/ip8cam modules
-llvm-strip --strip-debug -o $W/out/ispprobe.ko $HOME/ip8cam/ispprobe.ko
-K4=$HOME/linux4k
+rm -rf $H/ip8cam
+mkdir $H/ip8cam
+cp $W/camera/Kbuild $W/camera/*.c $H/ip8cam/
+make LLVM=1 ARCH=arm64 M=$H/ip8cam modules
+llvm-strip --strip-debug -o $W/out/ispprobe.ko $H/ip8cam/ispprobe.ko
+K4=$H/linux4k
 [ -d $K4 ] || git -C $K worktree add -f $K4 $C
 cd $K4
 git reset -q --hard

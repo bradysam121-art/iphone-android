@@ -1,4 +1,10 @@
-if command -v brew >/dev/null 2>&1; then
+if [ "$(uname -s 2>/dev/null)" = Linux ]; then
+  # the distribution's tools, from PATH; rustup's own install puts cargo here
+  PM=linux
+  PATH=$HOME/.cargo/bin:$PATH
+  LLVM=
+  LLD=
+elif command -v brew >/dev/null 2>&1; then
   PM=brew
   B=$(brew --prefix)
   PATH=$B/opt/rustup/bin:$PATH
