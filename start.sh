@@ -69,6 +69,9 @@ while [ $i -lt 120 ]; do
     if [ -n "$T" ] && ! sh tools/phone.sh 'test -f /data/ip8cam/ispprobe.ko && echo C$((1+1))' 2>/dev/null | grep -q C2; then
       sh steps/install-camera.sh && echo "camera installed"
     fi
+    if ! sh tools/phone.sh 'test -f /data/ip8bat/health && echo P$((1+1))' 2>/dev/null | grep -q P2; then
+      sh steps/install-battery.sh && echo "battery installed"
+    fi
     sleep 20
     sh tools/getlogs.sh 30
     exit 0

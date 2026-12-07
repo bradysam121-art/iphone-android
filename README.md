@@ -95,7 +95,7 @@ To put the iPad in DFU mode hold **Home + Power**. The Terminal shows the steps.
 | Apps and the web browser | Yes | Yes | - | - |
 | Front camera | Yes | Should work. Not tested yet. | - | - |
 | Flashlight | Yes | Should work. Not tested yet. | - | - |
-| Battery percent | No. Android shows a fixed value. | No | - | - |
+| Battery percent | Yes | Should work. Not tested yet. | - | - |
 | Charging | No | No | - | - |
 | Sound | No | No | - | - |
 | GPU acceleration | No. The CPU draws everything. | No | - | - |
@@ -344,6 +344,14 @@ The first start of Android also sets up the front camera and the flashlight. If 
 sh steps/install-camera.sh
 ```
 
+### Battery by hand
+
+The first start of Android also sets up the real battery percent. If Android still shows 85% run this. Android must be running and the cable must be connected. Then restart Android.
+
+```
+sh steps/install-battery.sh
+```
+
 ### Touchscreen by hand
 
 Only for iPhone 8 and 8 Plus. Usually you do not need this. Touch starts a few seconds after the lock screen shows.
@@ -386,6 +394,7 @@ sh tools/phone.sh 'uptime'
 | `android/` | Files added to Android: the `odm` partition and the boot fstab |
 | `touch/` | `hx-touchd`. The touchscreen driver for iPhone 8 and 8 Plus. |
 | `camera/` | The camera and flashlight driver and the small patches for the Android camera files |
+| `battery/` | A small patch for the Android battery service. It shows the real battery. |
 | `tools/` | Helper scripts used by the steps |
 
 These folders are made by the steps. They are not part of the project: `apple/` (files from Apple) and `out/` (build results) and `logs/` (saved logs) and `m1n1/` and `remote_boot/`.
