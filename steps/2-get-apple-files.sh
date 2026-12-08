@@ -23,6 +23,9 @@ ipsw img4 im4p extract -o isp-t8015-d20.bin "$(find ipsw -name adc-nike-d20.im4p
 ipsw img4 im4p extract -o isp-t8015-d21.bin "$(find ipsw-plus -name adc-nike-d21.im4p | head -1)"
 KC=$(find ipsw -name 'kernelcache.release.iPhone10,1_4' | head -1)
 python3 "$T/kext_sect.py" "$KC" fffffff0053f0840 __DATA __firmware apple/t8015-smartio.bin
+python3 "$T/kext_sect.py" "$KC" fffffff005032040 __TEXT __const gfx.raw
+tail -c +10 gfx.raw > apple/gfx-t8015.bin
+rm gfx.raw
 python3 "$T/mkz2fw.py" "$(find ipsw -name D20.mtprops | head -1)" 'C1F5D,3' apple/dfrmtfw-d20-c1f5d-3.bin
 cp "$(find ipsw -name D20.mtprops | head -1)" D20.mtprops
 cp "$(find ipsw-plus -name D21.mtprops | head -1)" D21.mtprops

@@ -10,6 +10,10 @@ cat m1n1-idevice.macho linux-bootargs.txt $D Image.gz initramfs.gz > linux.macho
 cat m1n1-idevice.macho ../boot/bootargs.txt $D Image.gz ramdisk.gz > android.macho
 cat m1n1-idevice.macho bootargs-plus.txt $D Image.gz ramdisk.gz > android-plus.macho
 cat m1n1-idevice.macho bootargs-x.txt $D Image.gz ramdisk.gz > android-x.macho
+sed -e 's/androidboot.hardware.egl=angle/androidboot.hardware.egl=mesa/' -e 's/androidboot.opengles.version=196609/androidboot.opengles.version=196608/' -e 's/loglevel=7 /loglevel=7 cma=128M /' ../boot/bootargs.txt > bootargs-gpu.txt
+sed 's/androidboot.lcd_density=326/androidboot.lcd_density=401/' bootargs-gpu.txt > bootargs-plus-gpu.txt
+cat m1n1-idevice.macho bootargs-gpu.txt $D Image.gz ramdisk.gz > android-gpu.macho
+cat m1n1-idevice.macho bootargs-plus-gpu.txt $D Image.gz ramdisk.gz > android-plus-gpu.macho
 cat m1n1-idevice.macho linux-bootargs.txt t7000-j96.dtb t7000-j97.dtb Image-4k.gz initramfs.gz > linux-mini4.macho
 cat m1n1-idevice.macho bootargs-mini4.txt t7000-j96.dtb t7000-j97.dtb Image-4k.gz ramdisk.gz > android-mini4.macho
-ls -l linux.macho android.macho android-plus.macho android-x.macho linux-mini4.macho android-mini4.macho
+ls -l linux.macho android.macho android-plus.macho android-gpu.macho android-plus-gpu.macho android-x.macho linux-mini4.macho android-mini4.macho

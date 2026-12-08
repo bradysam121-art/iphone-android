@@ -17,7 +17,7 @@ if [ "$(uname -m)" = aarch64 ]; then X=; else X=aarch64-linux-gnu-; fi
 M=
 for t in git python3 make gcc clang ld.lld llvm-strip curl tar unzip xxd perl rustup pkg-config \
          flex bison bc cpio lz4 gzip file realpath truncate sha256sum sudo \
-         mkfs.erofs mkfs.ext4 unpack_bootimg irecovery lsusb ${X}gcc; do
+         mkfs.erofs mkfs.ext4 unpack_bootimg irecovery lsusb meson ninja ${X}gcc; do
   command -v "$t" >/dev/null 2>&1 || M="$M $t"
 done
 for p in libusb-1.0 libelf openssl; do
@@ -31,7 +31,7 @@ if [ -n "$M" ]; then
   echo "Debian 13 (the tested system):"
   echo "  sudo apt-get install git python3 make gcc clang lld llvm curl unzip xxd perl rustup pkg-config \\"
   echo "    flex bison bc libssl-dev libelf-dev libusb-1.0-0-dev cpio lz4 file e2fsprogs erofs-utils \\"
-  echo "    mkbootimg irecovery usbutils sudo${X:+ gcc-aarch64-linux-gnu libc6-dev-arm64-cross}"
+  echo "    mkbootimg irecovery usbutils meson ninja-build sudo${X:+ gcc-aarch64-linux-gnu libc6-dev-arm64-cross}"
   echo "other distributions: the packages that provide the commands above (not tested)"
   exit 1
 fi

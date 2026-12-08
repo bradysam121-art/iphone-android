@@ -17,6 +17,7 @@ fi
 git reset -q --hard
 git clean -fdq
 git apply $W/kernel/orchard-linux.patch
+git apply $W/kernel/xdroid-gpu-dt.patch
 cp $W/kernel/config .config
 rm -rf firmware
 mkdir firmware
@@ -30,6 +31,10 @@ mkdir $H/ip8cam
 cp $W/camera/Kbuild $W/camera/*.c $H/ip8cam/
 make LLVM=1 ARCH=arm64 M=$H/ip8cam modules
 llvm-strip --strip-debug -o $W/out/ispprobe.ko $H/ip8cam/ispprobe.ko
+rm -rf $H/ip8gpu
+cp -r $W/gpu/kernel $H/ip8gpu
+make LLVM=1 ARCH=arm64 M=$H/ip8gpu modules
+llvm-strip --strip-debug -o $W/out/powervr-t8015.ko $H/ip8gpu/powervr-t8015.ko
 K4=$H/linux4k
 [ -d $K4 ] || git -C $K worktree add -f $K4 $C
 cd $K4
