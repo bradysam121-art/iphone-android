@@ -1,9 +1,38 @@
 import base64, os, re, socket, subprocess, sys, threading, time
 
 RD = os.environ.get('IP8RD', '172.16.42.1')
+LINUX = sys.platform.startswith('linux')
+NET = '/sys/class/net'
+HOST_ADDR = '02:00:00:00:00:02'   # host_addr of Android's debug network (ip8dbg.sh)
+RD_USB = ('05ac', '4142')         # the recovery ramdisk's USB gadget
 
 
-def android():
+def sysfs(*p):
+    try:
+        with open(os.path.join(*p)) as f:
+            return f.read().strip()
+    except OSError:
+        return ''
+
+
+def linux_iface(want):
+    # the interface of Android's network (by its address) or of the
+    # recovery ramdisk's (by the USB device it belongs to)
+    try:
+        names = sorted(os.listdir(NET))
+    except OSError:
+        return None
+    for i in names:
+        if want == 'android' and sysfs(NET, i, 'address') == HOST_ADDR:
+            return i
+        if want == 'ramdisk':
+            d = os.path.dirname(os.path.realpath(os.path.join(NET, i, 'device')))
+            if (sysfs(d, 'idVendor'), sysfs(d, 'idProduct')) == RD_USB:
+                return i
+    return None
+
+
+def mac_iface():
     try:
         o = subprocess.run(['ifconfig'], capture_output=True, text=True).stdout
     except OSError:
@@ -14,14 +43,43 @@ def android():
         if l and not l[0].isspace():
             i = l.split(':')[0]
         if 'ether 02:00:00:00:00:02' in l and i:
-            return 'fe80::1%' + i
+            return i
         if 'ether 02:00:00:00:00:00' in l and i:
             c.append(i)
     for i in c:
         m = subprocess.run(['networksetup', '-getmacaddress', i], capture_output=True, text=True).stdout
         if '02:00:00:00:00:02' in m:
-            return 'fe80::1%' + i
+            return i
     return None
+
+
+def android():
+    i = linux_iface('android') if LINUX else mac_iface()
+    return 'fe80::1%' + i if i else None
+
+
+def hint():
+    # Linux: what to type when the phone is on USB but its network is not up.
+    # A Mac brings it up by itself; NetworkManager usually does too.
+    if not LINUX:
+        return ''
+    t = []
+    i = linux_iface('android')
+    if i and sysfs(NET, i, 'operstate') == 'down':
+        t.append('sudo ip link set %s up' % i)
+    r = linux_iface('ramdisk')
+    if r:
+        try:
+            a = subprocess.run(['ip', '-4', '-o', 'addr', 'show', 'dev', r], capture_output=True, text=True).stdout
+        except OSError:
+            a = ''
+        if ' 172.16.42.' not in a:
+            t.append('sudo ip link set %s up && sudo ip addr add 172.16.42.2/24 dev %s' % (r, r))
+    if not t:
+        return ''
+    n = ' or '.join(x for x in (i, r) if x)
+    return ('the phone is on USB but its network (%s) is not up; type:\n  ' % n + '\n  '.join(t) +
+            '\nif NetworkManager takes it down again: nmcli device set %s managed no' % n.split(' ')[0])
 
 
 def conn(h, port=23, tries=1):
@@ -36,7 +94,13 @@ def conn(h, port=23, tries=1):
 
 def host(wait=0):
     end = time.time() + wait
+    said = wait < 20
     while True:
+        if not said and time.time() > end - wait + 20:
+            said = True
+            t = hint()
+            if t:
+                sys.stderr.write(t + '\n')
         h = android()
         s = conn(h, tries=3) if h else None
         if s:
@@ -85,6 +149,11 @@ def main():
     a = sys.argv[1:]
     if not a:
         sys.exit(2)
+    if a[0] == 'hint':
+        t = hint()
+        if t:
+            print(t)
+        return
     if a[0] == 'host':
         h = host(float(a[1]) if len(a) > 1 else 0)
         if not h:

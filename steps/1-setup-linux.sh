@@ -2,9 +2,10 @@
 # Step 1 on a Linux computer, instead of steps/1-setup-mac.sh. There is no
 # VM: steps 3 and 4 run their tools on this computer. This step installs no
 # system packages: it names the missing ones and stops. It fetches the ipsw
-# tool into bin/ (checked against its published SHA-256), adds the Rust
-# target, and builds remote_boot as the Mac setup does.
-# Starting a phone from Linux (start.sh) is not supported yet.
+# tool into bin/ and palera1n (each checked against its published SHA-256),
+# adds the Rust target, and builds remote_boot as the Mac setup does.
+# start.sh then runs palera1n and remote_boot through sudo: on Linux they
+# need root for the phone's USB device.
 set -e
 cd "$(dirname "$0")/.."
 . tools/env.sh
@@ -17,7 +18,7 @@ if [ "$(uname -m)" = aarch64 ]; then X=; else X=aarch64-linux-gnu-; fi
 M=
 for t in git python3 make gcc clang ld.lld llvm-strip curl tar unzip xxd perl rustup pkg-config \
          flex bison bc cpio lz4 gzip file realpath truncate sha256sum sudo \
-         mkfs.erofs mkfs.ext4 unpack_bootimg irecovery lsusb ${X}gcc; do
+         mkfs.erofs mkfs.ext4 unpack_bootimg irecovery lsusb ${X}gcc zip script ip; do
   command -v "$t" >/dev/null 2>&1 || M="$M $t"
 done
 for p in libusb-1.0 libelf openssl; do
@@ -31,7 +32,7 @@ if [ -n "$M" ]; then
   echo "Debian 13 (the tested system):"
   echo "  sudo apt-get install git python3 make gcc clang lld llvm curl unzip xxd perl rustup pkg-config \\"
   echo "    flex bison bc libssl-dev libelf-dev libusb-1.0-0-dev cpio lz4 file e2fsprogs erofs-utils \\"
-  echo "    mkbootimg irecovery usbutils sudo${X:+ gcc-aarch64-linux-gnu libc6-dev-arm64-cross}"
+  echo "    mkbootimg irecovery usbutils sudo zip iproute2${X:+ gcc-aarch64-linux-gnu libc6-dev-arm64-cross}"
   echo "other distributions: the packages that provide the commands above (not tested)"
   exit 1
 fi
@@ -47,6 +48,17 @@ if ! command -v ipsw >/dev/null 2>&1; then
   echo "$S  bin/ipsw.tar.gz" | sha256sum -c -
   tar xzf bin/ipsw.tar.gz -C bin ipsw
   rm bin/ipsw.tar.gz
+fi
+if [ ! -x palera1n ]; then
+  case "$(uname -m)" in
+    x86_64) P=palera1n-linux-x86_64; S=ea531df933c0c8edab25ecb8f43faedd010177484482bb3744eaa4cf1cd48658 ;;
+    aarch64) P=palera1n-linux-arm64; S=0ddcc3e703709f9cf9a85eb7c598f7500e2028fc4c60f3085eecb0b2bcbb138b ;;
+    *) echo "no palera1n for $(uname -m)"; exit 1 ;;
+  esac
+  curl -fL -o palera1n.part "https://github.com/palera1n/palera1n/releases/download/v2.4/$P"
+  echo "$S  palera1n.part" | sha256sum -c -
+  chmod +x palera1n.part
+  mv palera1n.part palera1n
 fi
 rustup default stable
 rustup target add aarch64-unknown-none-softfloat
