@@ -1,0 +1,87 @@
+diff --git a/src/gallium/drivers/xdroid/xd_screen.c b/src/gallium/drivers/xdroid/xd_screen.c
+index 23af95e..0402af1 100644
+--- a/src/gallium/drivers/xdroid/xd_screen.c
++++ b/src/gallium/drivers/xdroid/xd_screen.c
+@@ -221,7 +221,7 @@ xd_resource_from_handle(struct pipe_screen *pscreen, const struct pipe_resource
+    struct xd_resource *res;
+ 
+    if (whandle->type != WINSYS_HANDLE_TYPE_FD || templ->target != PIPE_TEXTURE_2D ||
+-       !xd_format_renderable(templ->format) || whandle->offset ||
++       !xd_format_renderable(templ->format) || whandle->offset % 16 ||
+        whandle->stride % 16 ||
+        whandle->stride < templ->width0 * util_format_get_blocksize(templ->format))
+       return NULL;
+@@ -232,8 +232,10 @@ xd_resource_from_handle(struct pipe_screen *pscreen, const struct pipe_resource
+    res->base.screen = pscreen;
+    pipe_reference_init(&res->base.reference, 1);
+    res->stride = whandle->stride;
++   res->level_offset[0] = whandle->offset;
+    res->bo = xd_bo_import(&xd_screen(pscreen)->dev, whandle->handle,
+-                          (uint64_t)whandle->stride * templ->height0, XD_HEAP_GENERAL);
++                          whandle->offset + (uint64_t)whandle->stride * templ->height0,
++                          XD_HEAP_GENERAL);
+    if (!res->bo) {
+       FREE(res);
+       return NULL;
+diff --git a/src/gallium/drivers/xdroid/xd_texture.c b/src/gallium/drivers/xdroid/xd_texture.c
+index 68bcf50..7d1d716 100644
+--- a/src/gallium/drivers/xdroid/xd_texture.c
++++ b/src/gallium/drivers/xdroid/xd_texture.c
+@@ -497,7 +497,7 @@ xd_image_state(const struct xd_sampler_view *v, uint64_t w[3])
+           (uint64_t)v->swizzle[0] << 15 | (uint64_t)v->swizzle[1] << 18 |
+           (uint64_t)v->swizzle[2] << 21 | (uint64_t)v->swizzle[3] << 24 | (width - 1) << 27 |
+           (height - 1) << 41 | (levels - 1) << 59 | (uint64_t)(levels > 1) << 63;
+-   w[1] = ((res->bo->va + (bl ? res->level_offset[bl] : 0)) >> 2) & 0x3ffffffffcull;
++   w[1] = ((res->bo->va + res->level_offset[bl]) >> 2) & 0x3ffffffffcull;
+    /* sRGB decode (ImageStateEncoderGen3<G10>): bits 44-45 = 1 for RGBA8 and
+     * BGRA8, 3 for R8 and RG8 (whose last channel is a colour too) */
+    if (f->gamma)
+diff --git a/src/util/u_gralloc/u_gralloc_fallback.c b/src/util/u_gralloc/u_gralloc_fallback.c
+index 44fb32d..1ddd494 100644
+--- a/src/util/u_gralloc/u_gralloc_fallback.c
++++ b/src/util/u_gralloc/u_gralloc_fallback.c
+@@ -41,6 +41,32 @@ get_native_buffer_fds(const native_handle_t *handle, int fds[3])
+    return handle->numFds;
+ }
+ 
++#define CROS_GRALLOC_MAGIC 0xABCDDCBA
++
++static int
++cros_handle_get_info(const native_handle_t *h,
++                     struct u_gralloc_buffer_basic_info *out)
++{
++   const int *d = h->data;
++
++   if (h->numFds + h->numInts < 32 || (uint32_t)d[26] != CROS_GRALLOC_MAGIC)
++      return -EINVAL;
++
++   int n = d[31];
++   if (n < 1 || n > 4 || !d[20])
++      return -EINVAL;
++
++   out->drm_fourcc = d[20];
++   out->modifier = (uint32_t)d[22] | ((uint64_t)(uint32_t)d[23] << 32);
++   out->num_planes = n;
++   for (int i = 0; i < n; i++) {
++      out->fds[i] = (i < h->numFds && d[i] >= 0) ? d[i] : d[0];
++      out->strides[i] = d[5 + i];
++      out->offsets[i] = d[9 + i];
++   }
++   return 0;
++}
++
+ static int
+ fallback_gralloc_get_yuv_info(struct u_gralloc *gralloc,
+                               struct u_gralloc_buffer_handle *hnd,
+@@ -109,6 +135,11 @@ fallback_gralloc_get_buffer_info(struct u_gralloc *gralloc,
+    if (hnd->handle->numFds == 0)
+       return -EINVAL;
+ 
++   if ((is_hal_format_yuv(hnd->hal_format) ||
++        hnd->hal_format == HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED) &&
++       cros_handle_get_info(hnd->handle, out) == 0)
++      return 0;
++
+    if (is_hal_format_yuv(hnd->hal_format)) {
+       int ret = fallback_gralloc_get_yuv_info(gralloc, hnd, out);
+       /*
