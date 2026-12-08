@@ -11,3 +11,5 @@
 *.a
 /logs/
 __pycache__/
+/mesa/
+/ndk/
