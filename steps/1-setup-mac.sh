@@ -4,7 +4,8 @@ cd "$(dirname "$0")/.."
 VM=${VM:-iphone-android}
 . tools/env.sh
 if [ "$PM" = brew ]; then
-  brew install lima git python3 make libirecovery llvm@22 lld@22 rustup blacktop/tap/ipsw
+  brew install lima git python3 make libirecovery llvm@22 lld@22 rustup blacktop/tap/ipsw meson ninja bison
+  brew install --cask android-ndk
   [ "$(uname -m)" = arm64 ] || brew install qemu
   rustup default stable
 elif [ "$PM" = port ]; then
@@ -13,7 +14,7 @@ elif [ "$PM" = port ]; then
     if port -q info clang-$v >/dev/null 2>&1 && port -q info lld-$v >/dev/null 2>&1; then V=$v; break; fi
   done
   [ -n "$V" ] || { echo "no clang in MacPorts"; exit 1; }
-  sudo port -N install lima libirecovery gmake clang-$V lld-$V
+  sudo port -N install lima libirecovery gmake clang-$V lld-$V meson ninja bison
   [ "$(uname -m)" = arm64 ] || sudo port -N install qemu
   [ -x "$HOME/.cargo/bin/rustup" ] || curl -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --default-toolchain stable
   if ! command -v ipsw >/dev/null 2>&1; then

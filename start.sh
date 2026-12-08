@@ -76,6 +76,9 @@ while [ $i -lt 120 ]; do
     if ! sh tools/phone.sh 'test -f /data/ip8bat/health && echo P$((1+1))' 2>/dev/null | grep -q P2; then
       sh steps/install-battery.sh && echo "battery installed"
     fi
+    if [ -n "$T" ] && ! sh tools/phone.sh 'test -f /data/ip8gpu/lib/libgallium_dri.so && echo G$((1+1))' 2>/dev/null | grep -q G2; then
+      sh steps/install-gpu.sh && echo "gpu installed"
+    fi
     sleep 20
     sh tools/getlogs.sh 30
     exit 0

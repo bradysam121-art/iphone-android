@@ -15,5 +15,6 @@ git apply ../boot/m1n1.patch
 make -j$(host_ncpu) CHAINLOADING=1 USE_CLANG=1 ARCH=aarch64-none-elf TOOLCHAIN=$LLVM LLDDIR=$LLD build/m1n1-idevice.macho build/monitor-stub.macho
 cp build/m1n1-idevice.macho build/monitor-stub.macho ../out/
 cd ..
-ls -l out/Image.gz out/t8015-d201.dtb out/ispprobe.ko out/hx-touchd out/m1n1-idevice.macho out/monitor-stub.macho
+sh tools/build-mesa.sh
+ls -l out/Image.gz out/t8015-d201.dtb out/ispprobe.ko out/powervr-t8015.ko out/mesa/libgallium_dri.so out/hx-touchd out/m1n1-idevice.macho out/monitor-stub.macho
 echo "build done"

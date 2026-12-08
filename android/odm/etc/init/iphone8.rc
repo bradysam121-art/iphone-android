@@ -23,6 +23,7 @@ on post-fs-data
 on post-fs-data
     exec u:r:su:s0 root root -- /odm/bin/ip8gbm.sh
     exec u:r:su:s0 root root -- /odm/bin/ip8bat.sh
+    exec u:r:su:s0 root root -- /odm/bin/ip8gpu.sh
 
 service ip8cam /odm/bin/ip8cam.sh
     user root
