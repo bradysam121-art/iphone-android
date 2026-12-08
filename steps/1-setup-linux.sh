@@ -18,12 +18,18 @@ if [ "$(uname -m)" = aarch64 ]; then X=; else X=aarch64-linux-gnu-; fi
 M=
 for t in git python3 make gcc clang ld.lld llvm-strip curl tar unzip xxd perl rustup pkg-config \
          flex bison bc cpio lz4 gzip file realpath truncate sha256sum sudo \
-         mkfs.erofs mkfs.ext4 unpack_bootimg irecovery lsusb meson ninja ${X}gcc zip script ip; do
+         mkfs.erofs mkfs.ext4 unpack_bootimg irecovery lsusb meson ninja ${X}gcc zip script ip nc; do
   command -v "$t" >/dev/null 2>&1 || M="$M $t"
 done
 for p in libusb-1.0 libelf openssl; do
   pkg-config --exists "$p" 2>/dev/null || M="$M $p(headers)"
 done
+# the GPU build (tools/build-mesa.sh) makes a Python venv and needs Meson 1.4 or newer
+python3 -c 'import ensurepip, venv' 2>/dev/null || M="$M python3-venv"
+if command -v meson >/dev/null 2>&1; then
+  V=$(meson --version)
+  [ "$(printf '1.4.0\n%s\n' "$V" | sort -V | head -1)" = 1.4.0 ] || M="$M meson>=1.4(found $V)"
+fi
 if command -v "${X}gcc" >/dev/null 2>&1; then
   printf 'int main(void){return 0;}\n' | "${X}gcc" -static -x c - -o /dev/null 2>/dev/null || M="$M ${X}libc(static)"
 fi
@@ -32,7 +38,7 @@ if [ -n "$M" ]; then
   echo "Debian 13 (the tested system):"
   echo "  sudo apt-get install git python3 make gcc clang lld llvm curl unzip xxd perl rustup pkg-config \\"
   echo "    flex bison bc libssl-dev libelf-dev libusb-1.0-0-dev cpio lz4 file e2fsprogs erofs-utils \\"
-  echo "    mkbootimg irecovery usbutils meson ninja-build sudo zip iproute2${X:+ gcc-aarch64-linux-gnu libc6-dev-arm64-cross}"
+  echo "    mkbootimg irecovery usbutils meson ninja-build python3-venv netcat-openbsd sudo zip iproute2${X:+ gcc-aarch64-linux-gnu libc6-dev-arm64-cross}"
   echo "other distributions: the packages that provide the commands above (not tested)"
   exit 1
 fi
@@ -60,6 +66,8 @@ if [ ! -x palera1n ]; then
   chmod +x palera1n.part
   mv palera1n.part palera1n
 fi
+# the GPU part of step 3 needs the Android NDK, which Google makes for x86_64 only
+[ "$(uname -m)" = x86_64 ] || [ -n "$ANDROID_NDK" ] || echo "note: on $(uname -m) step 3 cannot build the GPU driver (no Android NDK for this computer)"
 rustup default stable
 rustup target add aarch64-unknown-none-softfloat
 mkdir -p out apple

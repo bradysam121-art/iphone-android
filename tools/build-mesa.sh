@@ -23,6 +23,21 @@ if [ -z "$ANDROID_NDK" ] && [ "$(uname -s)" = Darwin ]; then
   fi
   ANDROID_NDK=$(pwd)/ndk
 fi
+if [ -z "$ANDROID_NDK" ] && [ "$(uname -s)" = Linux ]; then
+  if [ ! -d ndk/toolchains ]; then
+    # Google makes the NDK for Linux only for x86_64
+    [ "$(uname -m)" = x86_64 ] || { echo "The Android NDK for Linux runs only on x86_64 computers"; exit 1; }
+    mkdir -p out
+    [ -f out/ndk.zip ] || curl -fL -o out/ndk.zip https://dl.google.com/android/repository/android-ndk-r30-linux.zip
+    echo "753611f410d002cfcd3f3dc2ef49aad532089d3180b436c060a90bf0fcb64df2  out/ndk.zip" | sha256sum -c - || { rm -f out/ndk.zip; exit 1; }
+    rm -rf ndk out/ndk.tmp
+    mkdir out/ndk.tmp
+    unzip -q out/ndk.zip -d out/ndk.tmp
+    mv out/ndk.tmp/android-ndk-r30 ndk
+    rm -rf out/ndk.tmp out/ndk.zip
+  fi
+  ANDROID_NDK=$(pwd)/ndk
+fi
 [ -d "$ANDROID_NDK/toolchains" ] || { echo "Android NDK not found. Get r30 from https://developer.android.com/ndk/downloads and set ANDROID_NDK to its folder"; exit 1; }
 TC=$(ls -d "$ANDROID_NDK"/toolchains/llvm/prebuilt/*/bin | head -1)
 [ "$PM" = brew ] && PATH=$(brew --prefix)/opt/bison/bin:$PATH
