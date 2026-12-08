@@ -27,10 +27,11 @@ esac
   cksum "out/$M.macho" out/monitor-stub.macho
   host_usb_list
 } > "$L/mac.txt" 2>&1
-host_has_dfu || PALERA1N_BYPASS_PASSCODE_CHECK=1 ./palera1n -D || exit 1
+host_has_dfu || host_root env PALERA1N_BYPASS_PASSCODE_CHECK=1 ./palera1n -D || exit 1
 cd remote_boot || exit 1
-ls cache/RestoreDeviceTree_* >/dev/null 2>&1 || ./remoteboot.sh prep || exit 1
-./remoteboot.sh boot "../out/$M.macho" ../out/monitor-stub.macho
+ls cache/RestoreDeviceTree_* >/dev/null 2>&1 || host_root ./remoteboot.sh prep || exit 1
+host_unroot cache
+host_root ./remoteboot.sh boot "../out/$M.macho" ../out/monitor-stub.macho
 cd ..
 case "$P" in
   logs*)
@@ -59,6 +60,9 @@ while [ $i -lt 120 ]; do
   fi
   if [ -n "$H" ] && [ $((i % 6)) = 0 ] && [ -z "$B" ]; then
     sh tools/getlogs.sh 5 quick >/dev/null 2>&1
+  fi
+  if [ -z "$H" ] && [ $((i % 6)) = 0 ]; then
+    host_net_hint
   fi
   if [ -n "$B" ]; then
     if [ -z "$T" ] || sh tools/phone.sh 'test -x /data/ip8touch/hx-touchd && echo T$((1+1))' 2>/dev/null | grep -q T2; then

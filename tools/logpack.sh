@@ -8,7 +8,7 @@ for t in "$N"/*.tgz; do
   rm -f "$t"
 done
 find "$N" -type d -empty -delete
-H=$HOME U=$(id -un) M=$(hostname -s) find "$N" -type f -name '*.txt' -exec perl -pi -e '
+H=$HOME U=$(id -un) M=$(hostname -s 2>/dev/null || uname -n) find "$N" -type f -name '*.txt' -exec perl -pi -e '
   s/\r//g; s/[\x04\x08]//g;
   s/\Q$ENV{H}\E/~/g;
   s/\b\Q$ENV{U}\E\b/user/g if length($ENV{U}) > 2;
